@@ -1,0 +1,32 @@
+name: Publish verified map 2026-12-21
+on:
+  push:
+    branches: [tiles-20261221]
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build dated Geofabrik extract
+        run: |
+          pip install osmium==4.4.0
+          curl -fsSL --retry 3 -o kr.pbf https://download.geofabrik.de/asia/south-korea/south-korea-261220.osm.pbf
+          python scripts/osm_tiles.py kr.pbf snapshot
+          python scripts/check_snapshot.py snapshot c26c84a4cacd4bc3e7d72a7af4c67ac34a951a5f13435a83db873d442538a6e8
+          echo '8a34c464b441c2b06e6ceecc462f116f7e7a37522297de8f97349d890cb0dbfb  snapshot/tile-index.json' | sha256sum -c -
+          mv snapshot/tiles www/data/
+          cp snapshot/tile-index.json www/data/
+          python scripts/tile_bundle.py pack
+      - name: Publish new tile bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create map-data-2026-12-21 artifacts/korea-tiles.zip artifacts/korea-tiles.zip.sha256 snapshot/tile-index.json --target "$GITHUB_SHA" --title '대한민국 오프라인 지도 · 2026-12-21' --notes 'Geofabrik South Korea 2026-12-20 21:21 UTC (12월 21일 한국 시간) 기반 타일 7,962개. © OpenStreetMap contributors · ODbL 1.0 https://www.openstreetmap.org/copyright · 원본 https://download.geofabrik.de/asia/south-korea.html'

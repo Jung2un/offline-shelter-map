@@ -3,14 +3,16 @@
   <h1>오프라인 대피 지도</h1>
   <p><strong>통신이 끊겨도, 저장한 지도에서 대피 장소를 찾을 수 있도록.</strong></p>
   <p>서울·경기 대피소 · 서울 마트 · 내 장소 · 대피요령</p>
-  <p><a href="https://jung2un.github.io/offline-shelter-map/">iPhone용 공개 웹앱 열기</a> · <a href="#화면-미리보기">화면 미리보기</a> · <a href="DEV.md">설치·개발 안내</a></p>
+  <p><a href="https://offmap-kr.vercel.app/">iPhone용 공개 웹앱 열기</a> · <a href="#화면-미리보기">화면 미리보기</a> · <a href="DEV.md">설치·개발 안내</a></p>
 </div>
+
+> [기존 GitHub Pages 주소](https://jung2un.github.io/offline-shelter-map/)에서 저장한 장소와 지도는 새 주소로 자동 이전되지 않습니다. 기존 장소는 이전에 사용하던 앱이나 브라우저에서 확인하세요.
 
 ## 처음 사용하기
 
 서울·경기 대피소와 서울 마트를 찾고, 자주 가는 장소를 기기에 저장할 수 있습니다. 인터넷이 끊기기 전에 지도를 먼저 받아 두세요.
 
-1. iPhone의 Safari에서 [웹앱](https://jung2un.github.io/offline-shelter-map/)을 열고 **공유 → 홈 화면에 추가**를 선택합니다.
+1. iPhone의 Safari에서 [웹앱](https://offmap-kr.vercel.app/)을 열고 **공유 → 홈 화면에 추가**를 선택합니다.
 2. 홈 화면 아이콘으로 앱을 열고 **지도 설정 → 전체 지도 다운로드**를 누릅니다. 약 750MB(715MiB)이며 Wi-Fi 사용을 권장합니다.
 3. **지도 저장 완료**를 확인한 뒤 비행기 모드에서 앱을 다시 열어 지도와 검색이 작동하는지 확인합니다.
 
@@ -62,7 +64,7 @@
 | Android 앱 | Java · Android WebView | 웹 화면과 전체 지도 자산을 APK에 패키징 |
 | iOS 앱 소스 | SwiftUI · WKWebView | 공통 웹 화면을 iOS 앱 리소스로 포함 |
 | iPhone용 PWA | Web App Manifest · Service Worker · Cache Storage | 홈 화면 설치, 자산 저장, SHA-256 검사 후 완료 버전 활성화 |
-| 배포 | Python · GitHub Actions · GitHub Pages | Release의 지도 데이터를 복원·검사한 뒤 HTTPS 웹앱 자동 배포 |
+| 배포 | Vercel · GitHub Actions · GitHub Pages | Release의 지도 데이터를 복원·검사한 뒤 HTTPS 웹앱 자동 배포 |
 
 ## 문서
 

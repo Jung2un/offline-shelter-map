@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../www/map.js'),'utf8');
+const source=require('./source.cjs').source('map');
 
 function setup(extra={}){
  const context=vm.createContext({URL,Response,console,AbortController,setTimeout,clearTimeout,devicePixelRatio:1,location:{href:'https://example.test/map/'},...extra});

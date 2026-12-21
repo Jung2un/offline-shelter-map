@@ -164,3 +164,15 @@ html:not(.pointer-input) #panel .search:focus-within {
 .compact-search #search-suggestions { padding:0 16px 8px }
 .compact-search .suggestion { padding:7px 0; min-height:56px }
 .compact-search .suggestion small { margin-top:2px }
+
+.transfer-panel { padding:14px 16px; margin:0 0 12px; border:1px solid var(--line); border-radius:var(--radius); font-size:14px }
+.transfer-panel summary,.transfer-panel a { color:var(--primary); font-weight:700; cursor:pointer }
+.transfer-panel p { margin:10px 0; color:var(--muted); font-size:13px; line-height:1.55 }
+.transfer-panel p:empty,.transfer-panel input[hidden] { display:none }
+.transfer-panel div { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap }
+.transfer-panel button { min-height:44px; flex:auto; font-size:13px; padding:8px }
+.transfer-panel > button { width:100% }
+.move-notice { position:absolute; bottom:calc(100% + 12px); left:50%; transform:translateX(-50%); display:flex; align-items:center; width:max-content; max-width:100%; background:var(--primary); box-shadow:var(--float); border-radius:var(--radius) }
+.move-notice button { background:transparent; color:white; min-height:44px; border:0; font-size:14px; font-weight:700; padding:10px 14px }
+.move-notice button+button { padding-left:8px }
+.map-dock:has(#toast[style*="block"]) .move-notice { display:none }

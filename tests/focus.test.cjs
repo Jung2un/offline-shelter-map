@@ -9,7 +9,7 @@ test('each dialog starts on its heading, not a control',()=>{
  const dialogs=[...html.matchAll(/<dialog [^>]*aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/dialog>/g)];
  assert.equal(dialogs.length,(html.match(/<dialog /g)||[]).length);
  for(const [,heading,body] of dialogs){
-  const markup=heading==='place-title' ? read('app.js')+read('pins.js') : body;
+  const markup=heading==='place-title' ? require('./source.cjs').source('app')+require('./source.cjs').source('pins') : body;
   assert.match(markup,new RegExp('<h2 id="'+heading+'" tabindex="-1" autofocus>'));
   assert.doesNotMatch(markup,/<(?:button|input|select|textarea)\b[^>]*\bautofocus/);
  }
@@ -27,9 +27,9 @@ test('station search resets a scrolled list and fits the visible keyboard viewpo
  const station={...$('station'),dataset:{searchKind:'station'}};
  const viewport={height:320,offsetTop:50,addEventListener:(name,fn)=>listeners.set(name,fn)};
  const stations=JSON.parse(read('data/stations.json'));
- const context={$,window:{visualViewport:viewport},OfflineMap:{stations},state:{places:[]},
+ const context={MapViews:{recent(){},suggestions(list,rows){list.innerHTML=rows.map(r=>r.name).join(' ')}},$,window:{visualViewport:viewport},OfflineMap:{stations},state:{places:[]},
   document:{querySelectorAll:()=>[station]},readLocal:()=>[],esc:String,icon:()=>''};
- vm.runInNewContext(read('search.js')+';initSearchDrawer()',context);
+ vm.runInNewContext(require('./source.cjs').source('search')+';initSearchDrawer()',context);
  $('#search').onclick();
  $('#search-suggestions').scrollTop=900;
  $('#drawer-query').value='마포';

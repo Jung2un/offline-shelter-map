@@ -26,3 +26,6 @@ xcuserdata/
 *.xcuserstate
 
 www/offline-manifest.json
+
+node_modules/
+www/ui.js

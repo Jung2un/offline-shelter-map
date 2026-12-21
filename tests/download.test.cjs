@@ -29,7 +29,7 @@ async function harness(){
   if(activate)await core.activate(m);
   return m;
  }
- return {core,caches,stores,elements,requests,bodies,file,seed,get writes(){return writes},setManifest:m=>manifest=m,start:()=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../www/offline.js'),'utf8'),context)};
+ return {core,caches,stores,elements,requests,bodies,file,seed,get writes(){return writes},setManifest:m=>manifest=m,start:()=>vm.runInContext(require('./source.cjs').source('offline'),context)};
 }
 
 test('update reuses completed and interrupted snapshots; only changed/missing files use network',async()=>{

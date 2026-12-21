@@ -1,0 +1,225 @@
+// Run after npm run build and restoring tiles. Serve both origins with a small real tile inventory.
+const { chromium } = require('playwright-core');
+const fs = require('node:fs'),
+  http = require('node:http'),
+  crypto = require('node:crypto'),
+  assert = require('node:assert/strict');
+const requests = [],
+  servers = [];
+let old, newSite;
+const files = new Map();
+function serve(legacy) {
+  const prefix = legacy ? '/offline-shelter-map/' : '/';
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname.slice(prefix.length) || 'index.html';
+    const data = files.get(path);
+    if (!data) return res.writeHead(404).end();
+    if (!legacy && path.startsWith('data/tiles/') && url.searchParams.has('offline-network'))
+      requests.push(path);
+    res.setHeader(
+      'Content-Type',
+      path.endsWith('.js')
+        ? 'application/javascript'
+        : path.endsWith('.css')
+          ? 'text/css'
+          : path.endsWith('.html')
+            ? 'text/html'
+            : path.endsWith('.json')
+              ? 'application/json'
+              : 'application/octet-stream',
+    );
+    res.end(data);
+  });
+  servers.push(server);
+  return new Promise((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + server.address().port)),
+  );
+}
+async function run() {
+  old = await serve(true);
+  newSite = await serve(false);
+  for (const file of fs.readdirSync('www', { recursive: true })) {
+    if (!fs.statSync('www/' + file).isFile() || file === 'offline-manifest.json') continue;
+    const name = file.replaceAll('\\', '/');
+    if (name.startsWith('data/tiles/') && !/^data\/tiles\/13\/698[456]\/317[123].json$/.test(name))
+      continue;
+    let data = fs.readFileSync('www/' + file);
+    if (name === 'ui.js')
+      data = Buffer.from(
+        data
+          .toString()
+          .replaceAll('https://jung2un.github.io', old)
+          .replaceAll('https://offmap-kr.vercel.app', newSite),
+      );
+    files.set(name, data);
+  }
+  const inventory = [...files].map(([path, b]) => ({
+    path,
+    bytes: b.length,
+    sha256: crypto.createHash('sha256').update(b).digest('hex'),
+  }));
+  assert.equal(inventory.filter((f) => f.path.startsWith('data/tiles/')).length, 9);
+  files.set(
+    'offline-manifest.json',
+    Buffer.from(
+      JSON.stringify({
+        version: 'v0000000000000001',
+        totalBytes: inventory.reduce((n, f) => n + f.bytes, 0),
+        files: inventory,
+      }),
+    ),
+  );
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME,
+    args: ['--no-sandbox', '--disable-gpu'],
+  });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    context.setDefaultTimeout(16000);
+    const errors = [];
+    context.on('page', (p) =>
+      p.on('pageerror', (error) => {
+        console.log(error);
+        errors.push(error);
+      }),
+    );
+    const p = await context.newPage();
+    await p.goto(old + '/offline-shelter-map/');
+    await p.click('.move-notice button:first-child');
+    await p.waitForSelector('#about[open]');
+    const places = JSON.parse(files.get('data/places.json'));
+    const saved = ['mart', 'shelter'].map((kind) => places.find((p) => p.kind === kind).id);
+    await p.evaluate((ids) => {
+      localStorage.setItem('recent-searches', '["시청"]');
+      localStorage.setItem('emergency-kit-v1', '["water"]');
+      localStorage.setItem('transit-lines', '["1"]');
+      localStorage.setItem('saved', JSON.stringify(ids));
+      localStorage.setItem(
+        'custom-places',
+        JSON.stringify([{ id: 'custom-test', lat: 37.56, lon: 127, name: '모임' }]),
+      );
+    }, saved);
+    async function download(page) {
+      await page.click('#download-start');
+      await page.getByText('지도 저장 완료', { exact: true }).waitFor();
+    }
+    const before = await p.evaluate(() => JSON.stringify(localStorage));
+    await p.reload();
+    await p.click('#info');
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
+    await download(p);
+    console.log('source cache ready');
+    await p.evaluate(async () => {
+      const cache = await caches.open((await caches.keys()).find((k) => k.includes('data-v')));
+      await cache.put(new URL('data/tiles/13/6985/3172.json', location.href), new Response('bad'));
+    });
+    const popup = p.waitForEvent('popup');
+    await p.click('#transfer button.primary');
+    const page = await popup;
+    await page.getByText(/합치기/).click();
+    await page.getByText(/3곳 추가 완료/).waitFor();
+    assert.equal(await page.locator('.line-choice.selected').count(), 1);
+    assert.equal(await page.isChecked('[data-kit=water]'), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('recent-searches')), '["시청"]');
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
+    await download(page);
+    assert.deepEqual(requests, ['data/tiles/13/6985/3172.json']);
+    console.log('merged favorites, pin and 8 cached tiles; redownloaded only the corrupted tile');
+    const downloaded = p.waitForEvent('download');
+    await p.getByText('장소·설정 백업', { exact: true }).click();
+    const backup = await (await downloaded).path();
+    const separate = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const installed = await separate.newPage();
+    await installed.goto(newSite + '/');
+    await installed.evaluate(() => {
+      localStorage.setItem('recent-searches', '["광화문"]');
+      localStorage.setItem('transit-lines', '[]');
+      localStorage.setItem('emergency-kit-v1', '["light"]');
+    });
+    await installed.click('#info');
+    await installed.click('#transfer summary');
+    await installed.setInputFiles('#transfer input', backup);
+    await installed.getByText(/합치기/).click();
+    await installed.getByText(/3곳 추가 완료/).waitFor();
+    assert.deepEqual(
+      await installed.evaluate(() =>
+        ['recent-searches', 'emergency-kit-v1', 'transit-lines'].map((k) =>
+          JSON.parse(localStorage.getItem(k)),
+        ),
+      ),
+      [['광화문', '시청'], ['light', 'water'], []],
+    );
+    await installed.click('#about .close');
+    await installed.click('[data-filter=saved]');
+    assert.equal(await installed.locator('.place').count(), 3);
+    await separate.close();
+    console.log('backup into isolated app storage OK');
+    await context.setOffline(true);
+    await page.goto(newSite + '/');
+    await page.waitForSelector('#startup', { state: 'hidden' });
+    await page.click('[data-filter=saved]');
+    assert.equal(await page.locator('.place').count(), 3);
+    await page.click('[data-filter=shelter]');
+    await page.click('#search');
+    await page.click('[data-search-kind=station]');
+    await page.fill('#drawer-query', '마포');
+    await page.waitForSelector('.suggestion');
+    assert.deepEqual(await page.locator('.suggestion strong').allTextContents(), [
+      '마포역',
+      '마포구청역',
+    ]);
+    await page.locator('.suggestion').first().click();
+    await page.click('[data-filter=shelter]');
+    await page.click('#search');
+    await page.click('[data-recent]');
+    await page.click('#drawer-clear');
+    await page.click('#clear-recent');
+    assert.equal(await page.locator('[data-recent]').count(), 0);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#search-drawer', { state: 'hidden' });
+    await page.click('#region-picker');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'region-title');
+    await page.fill('#region-query', '마포');
+    assert.equal(await page.locator('.region-option').count(), 1);
+    await page.click('#region-done');
+    await page.locator('.place').first().click();
+    assert.equal(await page.isDisabled('#naver'), true);
+    await page.click('#save-place');
+    await page.click('#detail .close');
+    await page.click('[data-filter=mart]');
+    await page.waitForSelector('.selected-place-label', { state: 'detached' });
+    assert.equal(await page.locator('.selected-place-label').count(), 0);
+    await page.click('#guide-open');
+    await page.click('[data-guide-tab=kit]');
+    await page.click('[data-kit=food]');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('emergency-kit-v1'))), [
+      'water',
+      'food',
+    ]);
+    await page.click('#safety-guide .close');
+    await page.click('#add-pin');
+    await page.click('#pin-confirm');
+    await page.fill('#pin-name', '새 장소');
+    await page.click('#pin-name-form [type=submit]');
+    await page.click('#detail .close');
+    await page.reload();
+    await page.click('[data-filter=saved]');
+    assert.equal(await page.locator('.place').count(), 5);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('custom-places')).length), 2);
+    assert.deepEqual(errors, []);
+    console.log('offline restart, saved list, station and recent search OK');
+  } finally {
+    await browser.close();
+  }
+}
+run()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => servers.forEach((s) => s.close()));

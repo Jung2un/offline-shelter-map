@@ -31,10 +31,12 @@ README는 기능 소개를, 이 문서는 실행·설치·배포 및 검증 범�
 
 ## 바로 실행하기 (Windows)
 
-필수: Python 3.10 이상. 테스트에는 Node.js 18 이상이 필요합니다. npm 설치는 필요 없습니다.
+필수: Python 3.10 이상. 웹·네이티브 빌드 전에 Node.js 22 이상과 npm으로 아래 UI 빌드를 실행하세요.
 
 ```powershell
 cd D:\p\offline-shelter-map
+npm ci
+npm run build
 python scripts/check_assets.py
 powershell -File scripts/preview.ps1
 ```
@@ -46,15 +48,16 @@ powershell -File scripts/preview.ps1
 ## 구조
 
 ```text
+src/
+  app.ts, map.ts         앱 시작, Leaflet, Canvas 지도
+  views.tsx              React 목록·검색·지역·노선·준비물
+  transfer.tsx           주소 이전 및 백업 UI
+  backup.ts, bridge.ts   저장 키 검증·병합과 창 간 타일 복사
+  offline.ts, app-update.ts  다운로드, 오프라인 검사, 업데이트
+  drawer.ts, search.ts, region.ts, pins.ts, settings.ts, guide.ts, location.ts
 www/                     앱 화면 및 오프라인 자산
-  app.js                 장소 목록·필터·마커·상세 화면
-  map.js                 로컬 벡터 타일과 지하철 Canvas 렌더링
-  drawer.js              목록 펼침/닫기/드래그
-  search.js, region.js   검색과 지역 선택
-  pins.js                사용자 지정 장소 저장
-  settings.js            복수 노선 선택과 설정
-  guide.js               상황 선택·준비물 체크 저장
-  location.js            브라우저 위치 요청·진단
+  ui.js                  npm run build 생성 파일 (Git 제외)
+  sw.js, offline-core.js 서비스 워커와 공유 캐시 검증
   style.css, panel.css   기본 스타일과 현재 UI 스타일
   data/                  정제 장소/역/노선/지도 인덱스
     tiles/               대용량 지도 타일 (Git 제외)
@@ -105,6 +108,8 @@ python scripts/check_assets.py
 
 ```powershell
 cd D:\p\offline-shelter-map
+npm ci
+npm run build
 python scripts/check_assets.py
 # PASS 확인 후 실행
 powershell -File android/build.ps1
@@ -161,7 +166,7 @@ Mac에서 `ios/Gyeot.xcodeproj`를 열고 Team과 Bundle Identifier를 설정한
 
 ## iPhone 오프라인 웹앱 사용·배포
 
-공개 웹앱: https://Jung2un.github.io/offline-shelter-map/
+공개 웹앱 [Vercel](https://offmap-kr.vercel.app/) · [기존 사용자 이전용 GitHub Pages](https://jung2un.github.io/offline-shelter-map/)
 
 1. iPhone Safari에서 위 주소를 열고 공유 → 홈 화면에 추가합니다.
 2. 홈 화면 아이콘으로 앱을 열어 왼쪽 위 설정 → **전체 지도 다운로드**를 누릅니다.
@@ -169,7 +174,7 @@ Mac에서 `ios/Gyeot.xcodeproj`를 열고 Team과 Bundle Identifier를 설정한
 4. 모든 파일의 크기·SHA-256 검사를 통과하면 **지도 저장 완료 · 오프라인 사용 가능**이 표시됩니다. 저장 중 자동 검증하므로 추가 검사는 필수가 아닙니다.
 5. 비행기 모드를 켜고 Wi-Fi도 끈 뒤 앱을 완전히 닫았다 다시 실행합니다. 이전에 열지 않은 지역의 지도·검색·대피요령까지 확인하세요.
 
-`manifest.webmanifest`는 홈 화면 설치 정보, `sw.js`는 오프라인 응답, `offline-core.js`는 검증·활성 버전 관리, `offline.js`는 다운로드·진행률·중단·이어받기·검사 UI를 담당합니다. `scripts/build_offline_manifest.py`가 실제 파일 크기와 해시 목록을 생성합니다. 업데이트는 현재 버전과 이전·중단된 다운로드의 파일을 크기·SHA-256으로 확인하고, 정상 파일은 새 버전 캐시에 복사해 재사용합니다. 누락·변경·손상된 파일만 내려받으며 새 버전 검사가 끝나기 전에는 기존 완료 버전을 전환하지 않습니다. 이전 버전 캐시는 자동 삭제하지 않으므로 업데이트할 추가 공간이 필요합니다.
+`manifest.webmanifest`는 홈 화면 설치 정보, `sw.js`는 오프라인 응답, `offline-core.js`는 검증·활성 버전 관리, `src/offline.ts`는 다운로드·진행률·중단·이어받기·검사 UI를 담당합니다. `scripts/build_offline_manifest.py`가 실제 파일 크기와 해시 목록을 생성합니다. 업데이트는 현재 버전과 이전·중단된 다운로드의 파일을 크기·SHA-256으로 확인하고, 정상 파일은 새 버전 캐시에 복사해 재사용합니다. 누락·변경·손상된 파일만 내려받으며 새 버전 검사가 끝나기 전에는 기존 완료 버전을 전환하지 않습니다. 이전 버전 캐시는 자동 삭제하지 않으므로 업데이트할 추가 공간이 필요합니다.
 
 웹 저장소는 기기의 저장 공간 정리나 사용자 데이터 삭제로 없어질 수 있습니다. 홈 화면 앱에서 직접 다운로드하고 비행기 모드로 재실행해 확인하세요. 지도가 보이지 않으면 설정 → ‘지도가 보이지 않나요?’ → ‘지도 파일 오류 검사’을 선택할 수 있습니다. 이 선택 검사는 인터넷 사용·파일 수정 없이 저장된 파일의 누락·손상을 확인합니다. 문제가 발견되면 인터넷에 연결해 ‘지도 업데이트 확인’으로 필요한 파일만 다시 받으세요. 체크 기록·사용자 장소는 기기 로컬 저장이며 동기화되지 않습니다. 외부 지도·출처 링크는 인터넷이 필요합니다. iPhone 실기기 검증은 별도 진행이 필요합니다.
 
@@ -189,10 +194,14 @@ Release 파일과 체크섬을 먼저 업로드해야 합니다. 지도 데이�
 ## 테스트
 
 ```powershell
-node --test tests/*.test.cjs
+npm test
 python scripts/check_assets.py
-node --check www/app.js
+node --check www/ui.js
 ```
+
+설치된 Chromium 실행 파일 경로를 환경 변수 `CHROME`으로 지정하고 `node tests/transfer.browser.cjs`를 실행합니다. 테스트는 별도 포트에서 두 사이트를 띄우고, 서울시청 주변 실타일 9개로 창 간 복사·손상 복구·독립 저장소 백업·오프라인 재실행을 확인합니다.
+
+주소 이전은 사용자가 연 창과 정확한 출발·도착 origin을 확인한 뒤 MessageChannel로 진행합니다. JSON 백업은 앱 전용 키 5개만 읽습니다. `saved`, `custom-places`, `recent-searches`, `emergency-kit-v1`, `transit-lines`의 이름과 배열 형식은 그대로 유지합니다. 저장 중 실패하면 변경한 키를 원래 값으로 복원합니다. 백업 파일에 타일은 포함되지 않습니다. 두 주소 모두 HTTPS로 배포하고 기존 주소에서 자동 리디렉션하지 마세요.
 
 브라우저 수동 확인: 세 장소 탭 및 대피요령 버튼 전환, 목록 전체 펼치기, 장소 선택 후 지도 이동, 핀 생성/이름 변경/새로고침 후 복원, 노선 여러 개 저장, 설정 모달 스크롤 중 저장 버튼 유지.
 

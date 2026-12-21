@@ -2,7 +2,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
-const code=readFileSync(resolve(__dirname,'../www/app.js'),'utf8').split('(async()=>{')[0];
+const code=require('./source.cjs').source('app').split('(async () => {')[0];
 const storage=new Map();const context=vm.createContext({console,setTimeout,clearTimeout,window:{},document:{querySelector:()=>({style:{}})},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}});
 vm.runInContext(code,context);
 vm.runInContext('map={getCenter:()=>({lat:37.5665,lng:126.978})}',context);

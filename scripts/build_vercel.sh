@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+npm run build
 archive=artifacts/korea-tiles.zip
 release=https://github.com/Jung2un/offline-shelter-map/releases/download/map-data-2026-11-02
 mkdir -p artifacts

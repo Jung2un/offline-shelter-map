@@ -13,7 +13,7 @@ function initCustomPins(){
   const p={id:pinEditing||'custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),kind:'custom',name,lat:pinDraft.lat,lon:pinDraft.lon,region:'',district:'내 장소',address:'지도에서 직접 지정한 위치'};
   const next=[...customPlaces.filter(x=>x.id!==p.id),p];if(!persist('custom-places',next))return;
   customPlaces=next;state.places=state.places.filter(x=>x.id!==p.id);state.places.push(p);state.saved.add(p.id);
-  $('#pin-name-dialog').close();stop();state.filter='saved';state.query='';state.region='';$('#search').value='';$('#region').value='';$('#region-label').textContent='서울·경기 전체';
+  $('#pin-name-dialog').close();stop();setPlaceFilter('saved');state.query='';state.region='';$('#search').value='';$('#region').value='';$('#region-label').textContent='서울·경기 전체';
   document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='saved'));render();showPlace(p.id);toast('내 장소를 저장했습니다.');
  };
  $('#pin-name').oninput=()=>$('#pin-name').setCustomValidity('');
@@ -23,12 +23,12 @@ function openPinName(p){
  pinEditing=p?.id||null;if(p)pinDraft={lat:p.lat,lon:p.lon};
  $('#pin-name').value=p?.name||'';$('#pin-name').setCustomValidity('');$('#pin-name-title').textContent=p?'장소 이름 수정':'내 장소 저장';
  $('#pin-position').textContent=`위도 ${pinDraft.lat.toFixed(5)} · 경도 ${pinDraft.lon.toFixed(5)}`;
- $('#pin-name-dialog').showModal();$('#pin-name').focus();
+ $('#pin-name-dialog').showModal();
 }
 function showCustomPlace(p){
  $('#detail-kind').textContent='내가 저장한 장소';
  $('#detail-body').innerHTML=`<h2 id="place-title" tabindex="-1" autofocus>${esc(p.name)}</h2><p class="detail-address">지도에서 직접 지정한 위치</p><p class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</p><div class="actions"><button id="rename-pin" class="primary">이름 수정</button><button id="delete-pin">저장 삭제</button></div>`;
  $('#rename-pin').onclick=()=>{$('#detail').close();openPinName(p)};
- $('#delete-pin').onclick=()=>{const next=customPlaces.filter(x=>x.id!==p.id);if(!persist('custom-places',next))return;customPlaces=next;state.places=state.places.filter(x=>x.id!==p.id);state.saved.delete(p.id);if(selectedPlaceLayer){map.removeLayer(selectedPlaceLayer);selectedPlaceLayer=null}$('#detail').close();render();toast('저장한 장소를 삭제했습니다.')};
+ $('#delete-pin').onclick=()=>{const next=customPlaces.filter(x=>x.id!==p.id);if(!persist('custom-places',next))return;customPlaces=next;state.places=state.places.filter(x=>x.id!==p.id);state.saved.delete(p.id);clearPlaceSelection();$('#detail').close();render();toast('저장한 장소를 삭제했습니다.')};
  if(!$('#detail').open)$('#detail').showModal();
 }

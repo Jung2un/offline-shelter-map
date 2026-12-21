@@ -1,7 +1,10 @@
 function initDrawerMotion(){
  const panel=$('#panel'),handle=$('#drawer-handle'),dialog=$('#search-drawer'),head=dialog.querySelector('.search-drawer-head');
  const launcher=$('#map-footer');
- window.setPlaceDrawer=(open,expanded=false)=>{panel.inert=!open;panel.setAttribute('aria-hidden',!open);panel.classList.toggle('drawer-hidden',!open);launcher.setAttribute('aria-expanded',open);panel.style.transform='';panel.style.height='';if(open){snapPanel(expanded);handle.focus({preventScroll:true})}else launcher.querySelector('.active')?.focus({preventScroll:true})};
+ window.setPlaceDrawer=(open,expanded=false)=>{panel.inert=!open;panel.setAttribute('aria-hidden',!open);panel.classList.toggle('drawer-hidden',!open);launcher.setAttribute('aria-expanded',open);panel.style.transform='';panel.style.height='';if(open){
+   snapPanel(expanded);
+   if(!document.documentElement.classList.contains('pointer-input'))panel.focus({preventScroll:true});
+  }};
 
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();window.setPlaceDrawer(false)}});
  const duration=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?0:280;

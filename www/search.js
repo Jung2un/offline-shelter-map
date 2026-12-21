@@ -1,5 +1,14 @@
 function initSearchDrawer(){
  const dialog=$('#search-drawer'),input=$('#drawer-query'),list=$('#search-suggestions');
+ // Mobile keyboards can shrink and pan the visual viewport without resizing the layout.
+ const viewport=window.visualViewport;
+ function fitSearch(){
+  if(!dialog.open)return;
+  const height=viewport?.height??window.innerHeight;
+  dialog.classList.toggle('compact-search',height<540);
+  dialog.style.setProperty('--search-height',height+'px');
+  dialog.style.setProperty('--search-top',(viewport?.offsetTop??0)+'px');
+ }
  let kind='all',rows=[],timer,composing=false,limit=40;
  let recent=readLocal('recent-searches',[]);if(!Array.isArray(recent))recent=[];recent=recent.filter(x=>typeof x==='string').slice(0,6);
  const normalize=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
@@ -7,7 +16,8 @@ function initSearchDrawer(){
  const stations=(OfflineMap.stations||[]).map((s,i)=>({id:'station-'+i,name:s[0].endsWith('역')?s[0]:s[0]+'역',lon:s[1],lat:s[2],kind:'station',address:(s[5]?.length?s[5].map(id=>/^\d$/.test(id)?id+'호선':id).join(' · '):'철도·지하철역')}));
  const candidates=()=>[...state.places,...stations].map(p=>({p,key:normalize(p.name+' '+p.address+' '+p.district),name:normalize(p.name)}));
  function remember(q){if(!q)return;recent=[q,...recent.filter(x=>x!==q)].slice(0,6);persist('recent-searches',recent)}
- function paint(){
+ function paint(keepScroll=false){
+  if(!keepScroll)list.scrollTop=0;
   const q=input.value.trim(),needle=normalize(q);$('#drawer-clear').hidden=!q;
   if(!needle){
    rows=[];$('#search-summary').textContent='';
@@ -30,17 +40,25 @@ function initSearchDrawer(){
    if(points.length)map.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lon])),{padding:[25,25],maxZoom:14});render();return;
   }
   if(row.kind==='station'){map.setView([row.lat,row.lon],16);render();toast(row.name);return}
-  state.filter=row.kind==='custom'?'saved':row.kind;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===state.filter));render();showPlace(row.id);
+  setPlaceFilter(row.kind==='custom'?'saved':row.kind);document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===state.filter));render();showPlace(row.id);
  }
- function open(){input.value=$('#search').value;kind='all';document.querySelectorAll('[data-search-kind]').forEach(b=>{const on=b.dataset.searchKind===kind;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});paint();dialog.showModal();input.focus()}
+ function open(){limit=40;input.value=$('#search').value;kind='all';document.querySelectorAll('[data-search-kind]').forEach(b=>{const on=b.dataset.searchKind===kind;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});paint();dialog.showModal();
+  fitSearch();
+  (viewport||window).addEventListener('resize',fitSearch);
+  viewport?.addEventListener('scroll',fitSearch);
+ }
  $('#search').onclick=open;$('#search').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
  input.oncompositionstart=()=>composing=true;input.oncompositionend=()=>{composing=false;paint()};
  input.oninput=()=>{limit=40;if(composing)return;clearTimeout(timer);timer=setTimeout(paint,140)};
  input.onkeydown=e=>{if(e.isComposing||composing)return;if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);paint();if(rows[0])choose(rows[0])}if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}};
- $('#drawer-clear').onclick=()=>{input.value='';paint();input.focus()};
+ $('#drawer-clear').onclick=()=>{input.value='';paint()};
  document.querySelectorAll('[data-search-kind]').forEach(b=>b.onclick=()=>{limit=40;kind=b.dataset.searchKind;document.querySelectorAll('[data-search-kind]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});paint()});
- list.onclick=e=>{const button=e.target.closest('button');if(!button)return;if(button.dataset.more){limit+=40;paint();return}if(button.dataset.result!==undefined)choose(rows[+button.dataset.result]);if(button.dataset.recent!==undefined){input.value=recent[+button.dataset.recent];paint();input.focus()}if(button.dataset.region){input.value=button.dataset.region;paint();input.focus()}};
+ list.onclick=e=>{const button=e.target.closest('button');if(!button)return;if(button.dataset.more){limit+=40;paint(true);return}if(button.dataset.result!==undefined)choose(rows[+button.dataset.result]);if(button.dataset.recent!==undefined){input.value=recent[+button.dataset.recent];paint()}if(button.dataset.region){input.value=button.dataset.region;paint()}};
  list.onkeydown=e=>{if(!['ArrowDown','ArrowUp'].includes(e.key))return;const buttons=[...list.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);e.preventDefault();if(e.key==='ArrowUp'&&i<=0)input.focus();else buttons[Math.max(0,Math.min(buttons.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus()};
- dialog.addEventListener('close',()=>{clearTimeout(timer);if(!document.querySelector('dialog[open]'))$('#search').focus()});
+ dialog.addEventListener('close',()=>{
+  clearTimeout(timer);
+  (viewport||window).removeEventListener('resize',fitSearch);
+  viewport?.removeEventListener('scroll',fitSearch);
+ });
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 }

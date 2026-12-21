@@ -27,7 +27,6 @@ function initRegionPicker(){
  dialog.addEventListener('close',()=>{
   viewport?.removeEventListener('resize',fitDialog);
   viewport?.removeEventListener('scroll',fitDialog);
-  $('#region-picker').focus({preventScroll:true});
  });
  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
 }

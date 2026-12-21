@@ -59,3 +59,21 @@ require('node:test').test('saved list includes all kinds outside viewport and ig
  state.saved.delete('b');
  assert.deepEqual(Array.from(queryPlaces(true),p=>p.id).sort(),['a','custom-home','d','mart-2']);
 });
+
+require('node:test').test('switching categories clears only the previous selection and its tooltip',()=>{
+ const change=vm.runInContext('setPlaceFilter',context);
+ for(const [from,to] of [['shelter','mart'],['mart','shelter'],['shelter','saved'],['saved','mart']]){
+  const calls=[];
+  context.ring={unbindTooltip(){calls.push('tooltip')}};
+  context.remove=layer=>{assert.equal(layer,context.ring);calls.push('ring')};
+  vm.runInContext('map.removeLayer=remove;selectedPlaceLayer=ring',context);
+  state.filter=from;state.selected={id:'a'};
+  change(from);
+  assert.deepEqual(calls,[]);
+  change(to);
+  assert.deepEqual(calls,['tooltip','ring']);
+  assert.equal(state.selected,null);
+  assert.equal(vm.runInContext('selectedPlaceLayer',context),null);
+  assert.equal(state.filter,to);
+ }
+});

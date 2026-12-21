@@ -26,8 +26,8 @@ function initSafetyGuide(){
  const selectTab=kit=>{$('#guide-actions').hidden=kit;$('#guide-kit').hidden=!kit;document.querySelectorAll('[data-guide-tab]').forEach(x=>x.setAttribute('aria-pressed',(x.dataset.guideTab==='kit')===kit));if(!kit)resetDanger();$('#guide-scroll').scrollTop=0};
  $('#guide-open').onclick=()=>{selectTab(false);dialog.showModal()};
  document.querySelectorAll('[data-guide-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.guideTab==='kit'));
- document.querySelectorAll('[data-danger]').forEach(b=>b.onclick=()=>{$('#danger-menu').hidden=true;$('#danger-back').hidden=false;document.querySelectorAll('[data-danger-detail]').forEach(x=>x.hidden=x.dataset.dangerDetail!==b.dataset.danger);$('#guide-scroll').scrollTop=0;$('#danger-back').focus({preventScroll:true})});
- $('#danger-back').onclick=()=>{resetDanger();document.querySelector('[data-danger]').focus({preventScroll:true})};
+ document.querySelectorAll('[data-danger]').forEach(b=>b.onclick=()=>{$('#danger-menu').hidden=true;$('#danger-back').hidden=false;document.querySelectorAll('[data-danger-detail]').forEach(x=>x.hidden=x.dataset.dangerDetail!==b.dataset.danger);$('#guide-scroll').scrollTop=0});
+ $('#danger-back').onclick=resetDanger;
  $('#guide-shelters').onclick=()=>{dialog.close();document.querySelector('[data-filter="shelter"]').click()};
  document.querySelectorAll('[data-guide-source]').forEach(b=>b.onclick=()=>external(b.dataset.guideSource));
 }

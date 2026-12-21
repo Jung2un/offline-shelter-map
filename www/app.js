@@ -42,10 +42,23 @@ function drawMarkers(items){
   marker.on('click',()=>{if(many&&z<18)map.setView([lat,lon],Math.min(z+2,18));else if(many){state.query='';$('#search').value='';state.limit=100;window.setPlaceDrawer?.(true,true);map.panTo([lat,lon]);toast('겹친 장소는 가까운 순 목록에서 선택하세요.');render()}else showPlace(p.id)});
  }
 }
+function clearPlaceSelection(){
+ if(selectedPlaceLayer){
+  selectedPlaceLayer.unbindTooltip();
+  map.removeLayer(selectedPlaceLayer);
+  selectedPlaceLayer=null;
+ }
+ state.selected=null;
+}
+function setPlaceFilter(filter){
+ if(state.filter!==filter)clearPlaceSelection();
+ state.filter=filter;
+}
 function showPlace(id){
- const p=state.places.find(p=>p.id===id);if(!p)return;state.selected=p;
+ const p=state.places.find(p=>p.id===id);if(!p)return;
+ clearPlaceSelection();
+ state.selected=p;
  window.setPlaceDrawer?.(false);
- if(selectedPlaceLayer){map.removeLayer(selectedPlaceLayer);selectedPlaceLayer=null}
  if(Number.isFinite(p.lat)&&Number.isFinite(p.lon)){
   map.stop();map.setView([p.lat,p.lon],Math.max(17,map.getZoom()),{animate:true,duration:.45});
   selectedPlaceLayer=L.circleMarker([p.lat,p.lon],{radius:23,color:primaryColor(),weight:4,fillColor:primaryColor(),fillOpacity:.2,interactive:false}).addTo(map);
@@ -75,7 +88,7 @@ function saveLabel(saved){
  return saved?icon('star-off')+' 저장 해제':icon('star')+' 내 장소에 저장';
 }
 function updateMapLinks(){
- if(!$('#naver'))return;
+ if(!state.selected||!$('#naver'))return;
  const offline=navigator.onLine===false;
  const {lat,lon}=state.selected;
  const noPosition=!Number.isFinite(lat)||!Number.isFinite(lon);
@@ -85,6 +98,11 @@ function updateMapLinks(){
 }
 let map,markerLayer,locationLayer,selectedPlaceLayer;
 (async()=>{
+ // Touch browsers can keep :focus-visible on the trigger after a dialog closes.
+ document.addEventListener('pointerdown',()=>document.documentElement.classList.add('pointer-input'),true);
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'||e.key.startsWith('Arrow'))document.documentElement.classList.remove('pointer-input');
+ },true);
  const startupTimer=setTimeout(()=>{
   $('#startup-note').textContent='평소보다 오래 걸리고 있어요. 기다리거나 다시 시도해 주세요.';
   $('#startup-actions').hidden=false;
@@ -100,7 +118,7 @@ let map,markerLayer,locationLayer,selectedPlaceLayer;
   $('#region').onchange=()=>{const v=$('#region').value;$('#region-label').textContent=v||'서울·경기 전체';state.region=v.split(' ')[0];if(v.includes(' ')){state.query=v.split(' ').slice(1).join(' ');$('#search').value=state.query}else{state.query='';$('#search').value=''}state.limit=40;const points=queryPlaces().filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));if(points.length)map.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lon])),{padding:[40,40],maxZoom:14});render()};
   initSearchDrawer();
   $('#clear').onclick=()=>{$('#search').value='';state.query='';render()};
-  document.querySelectorAll('[data-filter]').forEach(el=>el.onclick=()=>{state.filter=el.dataset.filter;state.limit=40;if(state.filter==='saved'){state.query='';state.region='';$('#search').value='';$('#region').value='';$('#region-label').textContent='서울·경기 전체'}window.setPlaceDrawer(true,!$('#panel').inert&&$('#panel').classList.contains('expanded'));document.querySelectorAll('[data-filter]').forEach(e=>e.classList.toggle('active',e===el));render()});
+  document.querySelectorAll('[data-filter]').forEach(el=>el.onclick=()=>{setPlaceFilter(el.dataset.filter);state.limit=40;if(state.filter==='saved'){state.query='';state.region='';$('#search').value='';$('#region').value='';$('#region-label').textContent='서울·경기 전체'}window.setPlaceDrawer(true,!$('#panel').inert&&$('#panel').classList.contains('expanded'));document.querySelectorAll('[data-filter]').forEach(e=>e.classList.toggle('active',e===el));render()});
   $('#results').onclick=e=>{const el=e.target.closest('[data-id]');if(el)showPlace(el.dataset.id)};
   $('#more').onclick=()=>{state.limit+=40;render()};map.on('moveend',()=>{clearTimeout(state.moveTimer);state.moveTimer=setTimeout(()=>{state.limit=40;render()},120)});
   $('#zoom-in').onclick=()=>map.zoomIn();$('#zoom-out').onclick=()=>map.zoomOut();

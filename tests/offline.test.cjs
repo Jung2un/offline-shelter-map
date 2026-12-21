@@ -55,7 +55,7 @@ test('page can read saved tiles directly from the completed snapshot',async()=>{
 test('worker updates app code while keeping previously downloaded map data',async()=>{
  const events={},base='https://example.test/offline-shelter-map/',version='v4444444444444444';
  await c.activate({version,totalBytes:2,files:[{}]});
- const snapshot=await caches.open(c.cacheName(version)),shell=await caches.open(c.prefix+'shell-2');
+ const snapshot=await caches.open(c.cacheName(version)),shell=await caches.open(c.prefix+'shell-4');
  for(const file of ['index.html','map.js','data/tile-index.json']){
   await snapshot.put(base+file,new Response('old '+file));
   await shell.put(base+file,new Response('new '+file));

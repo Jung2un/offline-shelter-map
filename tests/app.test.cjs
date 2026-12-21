@@ -35,3 +35,17 @@ assert.equal(queryPlaces(false).length,3);
 vm.runInContext('map.getBounds=()=>({contains:([lat])=>lat>37.26&&lat<37.28})',context);
 assert.deepEqual(Array.from(queryPlaces(true),p=>p.id),['b']);
 console.log('PASS: missing coordinates, distance, text escaping, region/search filters, favorites, GPS sorting, local persistence.');
+
+{
+ const elements={'#naver':{},'#kakao':{},'#connection-note':{}};
+ context.document.querySelector=s=>elements[s];
+ context.navigator={onLine:false};
+ state.selected={lat:37,lon:127};
+ const update=vm.runInContext('updateMapLinks',context);
+ update();
+ assert.ok(elements['#naver'].disabled&&elements['#kakao'].disabled);
+ context.navigator.onLine=true;update();
+ assert.ok(!elements['#naver'].disabled&&!elements['#kakao'].disabled);
+ state.selected.lon=null;update();
+ assert.ok(!elements['#naver'].disabled&&elements['#kakao'].disabled);
+}

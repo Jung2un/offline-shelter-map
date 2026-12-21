@@ -4,7 +4,7 @@ function initMapSettings(){
  OfflineMap.selectedLines=Array.isArray(saved)?new Set(saved.filter(id=>allIds.includes(id))):null;
  let draft=new Set();
  function paint(){
-  $('#transit-lines').innerHTML=OfflineMap.transit.map(l=>`<button class="line-choice ${draft.has(l.id)?'selected':''}" data-line="${esc(l.id)}" aria-pressed="${draft.has(l.id)}"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b aria-hidden="true">${draft.has(l.id)?'✓':''}</b></button>`).join('');
+  $('#transit-lines').innerHTML=OfflineMap.transit.map(l=>`<button class="line-choice ${draft.has(l.id)?'selected':''}" data-line="${esc(l.id)}" aria-pressed="${draft.has(l.id)}"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b aria-hidden="true">${draft.has(l.id)?icon('check'):''}</b></button>`).join('');
   $('#line-count').textContent=draft.size===allIds.length?'전체 노선':draft.size?`${draft.size}개 노선 선택`:'지하철 숨김';
   $('#lines-all').textContent=draft.size===allIds.length?'전체 해제':'전체 선택';
  }

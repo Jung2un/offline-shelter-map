@@ -1,6 +1,6 @@
 // Incremental download and optional local-only verification UI.
 importScripts('./offline-core.js');
-const BASE=new URL('./',self.location),SHELL=OfflineCore.prefix+'shell-2';
+const BASE=new URL('./',self.location),SHELL=OfflineCore.prefix+'shell-4';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const response=await fetch(new URL('offline-manifest.json',BASE),{cache:'no-store'});
  if(!response.ok)throw Error('Manifest unavailable');

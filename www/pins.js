@@ -27,7 +27,7 @@ function openPinName(p){
 }
 function showCustomPlace(p){
  $('#detail-kind').textContent='내가 저장한 장소';
- $('#detail-body').innerHTML=`<h2>${esc(p.name)}</h2><p class="detail-address">지도에서 직접 지정한 위치</p><p class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</p><div class="actions"><button id="rename-pin" class="primary">이름 수정</button><button id="delete-pin">저장 삭제</button></div>`;
+ $('#detail-body').innerHTML=`<h2 id="place-title">${esc(p.name)}</h2><p class="detail-address">지도에서 직접 지정한 위치</p><p class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</p><div class="actions"><button id="rename-pin" class="primary">이름 수정</button><button id="delete-pin">저장 삭제</button></div>`;
  $('#rename-pin').onclick=()=>{$('#detail').close();openPinName(p)};
  $('#delete-pin').onclick=()=>{const next=customPlaces.filter(x=>x.id!==p.id);if(!persist('custom-places',next))return;customPlaces=next;state.places=state.places.filter(x=>x.id!==p.id);state.saved.delete(p.id);if(selectedPlaceLayer){map.removeLayer(selectedPlaceLayer);selectedPlaceLayer=null}$('#detail').close();render();toast('저장한 장소를 삭제했습니다.')};
  if(!$('#detail').open)$('#detail').showModal();

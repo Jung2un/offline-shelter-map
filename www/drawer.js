@@ -42,7 +42,7 @@ function initDrawerMotion(){
  }
  dragHeader(handle,()=>{
   if(panel.inert)return null;
-  return {height:panel.getBoundingClientRect().height,expanded:panel.classList.contains('expanded'),min:Math.max(Math.min(425,innerHeight*.85),innerHeight*.52),max:innerHeight};
+  return {height:panel.getBoundingClientRect().height,expanded:panel.classList.contains('expanded'),min:Math.max(Math.min(425,innerHeight*.85),matchMedia('(max-width:720px)').matches?Math.min(innerHeight*.62,560):innerHeight*.52),max:innerHeight};
  },(dy,g)=>{panel.classList.add('is-dragging');if(dy>0){panel.style.height=g.height+'px';panel.style.transform=`translateY(${dy}px)`}else{panel.style.transform='';panel.style.height=Math.max(g.min,Math.min(g.max,g.height-dy))+'px'}},(dy,v,g,cancelled,moved)=>{
   panel.classList.remove('is-dragging');if(!moved)return;
   if(!cancelled&&(dy>80||(dy>25&&v>.65))){void panel.offsetHeight;window.setPlaceDrawer(false);return}

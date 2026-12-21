@@ -1,11 +1,26 @@
 /* Local data only. No remote tile server or map SDK is used. */
 const DATA_ROOT='data/';
+// Limit the entire read, including Cache Storage and response parsing.
 async function readJSON(path){
+ const controller=new AbortController();
+ let timer;
+ const timeout=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{
+   controller.abort();
+   reject(Error('지도 파일 응답 시간 초과: '+path));
+  },12000);
+ });
+ try{return await Promise.race([readMapFile(path,controller.signal),timeout])}
+ finally{clearTimeout(timer)}
+}
+async function readMapFile(path,signal){
  // Cache Storage is also available to the page when Safari has no controlling worker yet.
  if(globalThis.OfflineCore&&'caches'in globalThis){
   try{const saved=await OfflineCore.saved(new URL(path,location.href).href);if(saved?.ok)return await saved.json()}catch(e){console.warn('저장 파일 읽기 실패:',path,e)}
  }
- const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('파일을 읽지 못했습니다: '+path);return r.json();
+ const r=await fetch(path,{cache:'no-store',signal});
+ if(!r.ok)throw Error('파일을 읽지 못했습니다: '+path);
+ return r.json();
 }
 const OfflineMap={
  async init(){
@@ -17,7 +32,9 @@ const OfflineMap={
   this.index=index;this.hasDetail=Object.keys(index).some(k=>k.startsWith('13/'));this.labels=labels;this.cache=new Map();this.pending=new Map();this.layer=L.layerGroup().addTo(this.map);
   this.map.createPane('localCanvas');this.map.getPane('localCanvas').style.zIndex='450';this.map.getPane('localCanvas').style.pointerEvents='none';
   this.canvas=L.DomUtil.create('canvas','offline-canvas',this.map.getPane('localCanvas'));this.canvas.style.position='absolute';
-  this.notice=L.DomUtil.create('div','map-load-status',document.querySelector('#map-wrap'));this.notice.hidden=true;this.notice.setAttribute('role','status');
+  this.notice=document.querySelector('#map-message');
+  this.feedback=document.querySelector('#map-feedback');
+  this.recovery=document.querySelector('#map-recovery');
   const retry=()=>this.draw();window.addEventListener('offline-map-ready',retry);window.addEventListener('online',retry);
   navigator.serviceWorker?.addEventListener('controllerchange',retry);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')retry()});
@@ -30,16 +47,32 @@ const OfflineMap={
   if(!this.pending.has(key))this.pending.set(key,readJSON(DATA_ROOT+'tiles/'+key+'.json').then(a=>{for(const f of a){if(!f[3]){let west=Infinity,south=Infinity,east=-Infinity,north=-Infinity;for(const [lon,lat] of f[2]){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat)}f[3]=[west,south,east,north]}}this.cache.set(key,a);while(this.cache.size>180)this.cache.delete(this.cache.keys().next().value);return a}).finally(()=>this.pending.delete(key)));
   return this.pending.get(key);
  },
+ feedbackState(message,busy=false){
+  this.notice.hidden=!message;
+  this.notice.textContent=message;
+  if(!this.feedback)return;
+  this.feedback.hidden=!message;
+  this.feedback.classList.toggle('loading',busy);
+  this.recovery.hidden=busy||!message;
+  this.map.getContainer().setAttribute('aria-busy',String(busy));
+ },
  async draw(){
   const generation=(this.generation||0)+1;this.generation=generation;
   const m=this.map,z=m.getZoom(),base=z<12?7:(this.hasDetail?13:10),b=m.getBounds(),size=m.getSize(),dpr=Math.min(devicePixelRatio||1,2);
   const nw=m.project(b.getNorthWest(),base).divideBy(256).floor(),se=m.project(b.getSouthEast(),base).divideBy(256).floor();
   const keys=[];for(let x=nw.x;x<=se.x;x++)for(let y=nw.y;y<=se.y;y++)keys.push(`${base}/${x}/${y}`);
   try{
-   const results=await Promise.allSettled(keys.map(k=>this.tile(k)));if(this.generation!==generation)return;
+   let timer;
+   if(this.feedback){
+    this.map.getContainer().setAttribute('aria-busy','true');
+    timer=setTimeout(()=>{
+     if(this.generation===generation)this.feedbackState('지도를 불러오는 중…',true);
+    },250);
+   }
+   const results=await Promise.allSettled(keys.map(k=>this.tile(k)));
+   if(timer)clearTimeout(timer);
+   if(this.generation!==generation)return;
    const parts=results.filter(r=>r.status==='fulfilled').map(r=>r.value),missing=results.filter(r=>r.status==='rejected').length;
-   this.notice.hidden=!missing;
-   this.notice.textContent=missing?'일부 배경지도를 불러오지 못했습니다. 인터넷 연결 후 설정 → 이어받기 / 업데이트 확인을 실행하세요.':'';
    // Draw the available area even if one tile is missing; never discard every tile.
 
    const c=this.canvas;c.width=size.x*dpr;c.height=size.y*dpr;c.style.width=size.x+'px';c.style.height=size.y+'px';L.DomUtil.setPosition(c,m.containerPointToLayerPoint([0,0]));
@@ -67,11 +100,18 @@ const OfflineMap={
     ctx.beginPath();ctx.arc(p.x,p.y,members.length>1?6:5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
     colors.forEach((color,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,members.length>1?6:5,Math.PI*2*i/colors.length,Math.PI*2*(i+1)/colors.length);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke()});
     const title=(name.endsWith('역')?name:name+'역')+(members.length?' · '+members.join('·'):'');
-    label(title,{x:p.x,y:p.y-13},'650 12px Pretendard',members.length===1?colors[0]:'#304d60');
+    label(title,{x:p.x,y:p.y-13},'700 12px Pretendard',members.length===1?colors[0]:'#304d60');
    }
-   for(const [name,lon,lat,kind] of this.labels){if(!b.contains([lat,lon])||(z<9&&kind!=='city')||(z<12&&kind==='village'))continue;label(name,m.latLngToContainerPoint([lat,lon]),`${kind==='city'?650:500} ${z<10?13:12}px Pretendard`,'#576a58')}
-   for(const [name,p] of roadLabels)label(name,p,'11px Pretendard','#747464');
+   for(const [name,lon,lat,kind] of this.labels){if(!b.contains([lat,lon])||(z<9&&kind!=='city')||(z<12&&kind==='village'))continue;label(name,m.latLngToContainerPoint([lat,lon]),`${kind==='city'?700:500} ${z<10?13:12}px Pretendard`,'#576a58')}
+   for(const [name,p] of roadLabels)label(name,p,'500 11px Pretendard','#747464');
+   const available=parts.some(part=>part.length);
+   const problem=available?'일부 배경지도를 불러오지 못했어요.':'배경지도를 불러오지 못했어요.';
+   this.feedbackState(missing?problem:'');
    if(window.isNativeOfflineApp)document.querySelector('#offline-state').textContent='오프라인 사용 가능';
-  }catch(e){this.notice.hidden=false;this.notice.textContent='배경지도를 표시하지 못했습니다. 설정에서 저장된 지도 확인을 실행해 주세요.';console.error(e)}
+  }catch(e){
+   if(this.generation!==generation)return;
+   this.feedbackState('배경지도를 그리지 못했어요.');
+   console.error(e);
+  }
  }
 };

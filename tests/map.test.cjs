@@ -6,7 +6,7 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../www/map.js'),'utf8');
 
 function setup(extra={}){
- const context=vm.createContext({URL,Response,console,devicePixelRatio:1,location:{href:'https://example.test/map/'},...extra});
+ const context=vm.createContext({URL,Response,console,AbortController,setTimeout,clearTimeout,devicePixelRatio:1,location:{href:'https://example.test/map/'},...extra});
  vm.runInContext(source,context);
  return {context,map:vm.runInContext('OfflineMap',context),read:vm.runInContext('readJSON',context)};
 }
@@ -48,4 +48,32 @@ test('failed tile requests are not retained, allowing download completion to ret
  assert.equal(map.pending.size,0);
  assert.equal((await map.tile('13/1/2')).length,0);
  assert.equal(calls,2);
+});
+
+test('stalled cache lookup can be retried after the read deadline',async()=>{
+ let expire;
+ const {map}=setup({
+  caches:{},OfflineCore:{saved:()=>new Promise(()=>{})},
+  setTimeout:callback=>{expire=callback}
+ });
+ map.cache=new Map();map.pending=new Map();map.index={'13/1/2':true};
+ const pending=map.tile('13/1/2');
+ expire();
+ await assert.rejects(pending,/시간 초과/);
+ assert.equal(map.pending.size,0);
+});
+
+test('tile feedback offers recovery only for errors and clears after success',()=>{
+ const {map}=setup();
+ let busy;
+ map.map={getContainer:()=>({setAttribute:(_,value)=>busy=value})};
+ map.feedback={classList:{toggle(){}}};map.notice={};map.recovery={};
+ map.feedbackState('loading',true);
+ assert.equal(busy,'true');
+ assert.equal(map.recovery.hidden,true);
+ map.feedbackState('missing');
+ assert.equal(busy,'false');
+ assert.equal(map.recovery.hidden,false);
+ map.feedbackState('');
+ assert.equal(map.feedback.hidden,true);
 });

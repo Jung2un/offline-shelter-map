@@ -29,3 +29,7 @@ www/offline-manifest.json
 
 node_modules/
 www/ui.js
+
+www/sw.js
+www/offline-core.js
+www/vendor/leaflet.js

@@ -34,7 +34,7 @@ jobs:
           python scripts/check_assets.py
       - name: Validate and build offline inventory
         run: |
-          node --test tests/*.test.cjs
+          npm run test:unit
           node --check www/ui.js
           node --check www/sw.js
           python scripts/build_offline_manifest.py

@@ -1,14 +1,15 @@
 // Run after npm run build and restoring tiles. Serve both origins with a small real tile inventory.
-const { chromium } = require('playwright-core');
-const fs = require('node:fs'),
-  http = require('node:http'),
-  crypto = require('node:crypto'),
-  assert = require('node:assert/strict');
-const requests = [],
-  servers = [];
-let old, newSite;
-const files = new Map();
-function serve(legacy) {
+import type { AddressInfo } from 'node:net';
+import { chromium, type Page } from 'playwright-core';
+import * as fs from 'node:fs';
+import * as http from 'node:http';
+import * as crypto from 'node:crypto';
+import * as assert from 'node:assert/strict';
+const requests: string[] = [],
+  servers: http.Server[] = [];
+let old: string, newSite: string;
+const files = new Map<string, Buffer>();
+function serve(legacy: boolean) {
   const prefix = legacy ? '/offline-shelter-map/' : '/';
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -32,14 +33,16 @@ function serve(legacy) {
     res.end(data);
   });
   servers.push(server);
-  return new Promise((resolve) =>
-    server.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + server.address().port)),
+  return new Promise<string>((resolve) =>
+    server.listen(0, '127.0.0.1', () =>
+      resolve('http://127.0.0.1:' + (server.address() as AddressInfo).port),
+    ),
   );
 }
 async function run() {
   old = await serve(true);
   newSite = await serve(false);
-  for (const file of fs.readdirSync('www', { recursive: true })) {
+  for (const file of fs.readdirSync('www', { recursive: true, encoding: 'utf8' })) {
     if (!fs.statSync('www/' + file).isFile() || file === 'offline-manifest.json') continue;
     const name = file.replaceAll('\\', '/');
     if (name.startsWith('data/tiles/') && !/^data\/tiles\/13\/698[456]\/317[123].json$/.test(name))
@@ -54,22 +57,37 @@ async function run() {
       );
     files.set(name, data);
   }
-  const inventory = [...files].map(([path, b]) => ({
-    path,
-    bytes: b.length,
-    sha256: crypto.createHash('sha256').update(b).digest('hex'),
-  }));
-  assert.equal(inventory.filter((f) => f.path.startsWith('data/tiles/')).length, 9);
-  files.set(
-    'offline-manifest.json',
-    Buffer.from(
-      JSON.stringify({
-        version: 'v0000000000000001',
-        totalBytes: inventory.reduce((n, f) => n + f.bytes, 0),
-        files: inventory,
-      }),
-    ),
-  );
+  const release = new Map(files);
+  const previous = process.env.PREVIOUS_WWW;
+  if (previous) {
+    for (const name of ['sw.js', 'offline-core.js'])
+      files.set(name, fs.readFileSync(previous + '/' + name));
+  } else {
+    files.set(
+      'sw.js',
+      Buffer.from(release.get('sw.js').toString().replace('shell-', 'shell-previous-')),
+    );
+  }
+  function publish(version: string) {
+    files.delete('offline-manifest.json');
+    const inventory = [...files].map(([path, b]) => ({
+      path,
+      bytes: b.length,
+      sha256: crypto.createHash('sha256').update(b).digest('hex'),
+    }));
+    assert.equal(inventory.filter((f) => f.path.startsWith('data/tiles/')).length, 9);
+    files.set(
+      'offline-manifest.json',
+      Buffer.from(
+        JSON.stringify({
+          version,
+          totalBytes: inventory.reduce((n, f) => n + f.bytes, 0),
+          files: inventory,
+        }),
+      ),
+    );
+  }
+  publish('v0000000000000001');
   const browser = await chromium.launch({
     executablePath: process.env.CHROME,
     args: ['--no-sandbox', '--disable-gpu'],
@@ -81,7 +99,7 @@ async function run() {
       hasTouch: true,
     });
     context.setDefaultTimeout(16000);
-    const errors = [];
+    const errors: Error[] = [];
     context.on('page', (p) =>
       p.on('pageerror', (error) => {
         console.log(error);
@@ -92,7 +110,7 @@ async function run() {
     await p.goto(old + '/offline-shelter-map/');
     await p.click('.move-notice button:first-child');
     await p.waitForSelector('#about[open]');
-    const places = JSON.parse(files.get('data/places.json'));
+    const places: Place[] = JSON.parse(files.get('data/places.json').toString());
     const saved = ['mart', 'shelter'].map((kind) => places.find((p) => p.kind === kind).id);
     await p.evaluate((ids) => {
       localStorage.setItem('recent-searches', '["시청"]');
@@ -104,7 +122,7 @@ async function run() {
         JSON.stringify([{ id: 'custom-test', lat: 37.56, lon: 127, name: '모임' }]),
       );
     }, saved);
-    async function download(page) {
+    async function download(page: Page) {
       await page.click('#download-start');
       await page.getByText('지도 저장 완료', { exact: true }).waitFor();
     }
@@ -114,6 +132,20 @@ async function run() {
     assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
     await download(p);
     console.log('source cache ready');
+    await p.click('#about .close');
+    for (const [name, bytes] of release) files.set(name, bytes);
+    publish('v0000000000000002');
+    await p.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update();
+    });
+    await p.click('#update-later');
+    await p.click('#info');
+    await p.click('#show-update');
+    await Promise.all([p.waitForEvent('load'), p.click('#update-now')]);
+    await p.click('#info');
+    await p.getByText('오프라인 준비 완료', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
+    console.log('deferred update, five settings and active offline snapshot OK');
     await p.evaluate(async () => {
       const cache = await caches.open((await caches.keys()).find((k) => k.includes('data-v')));
       await cache.put(new URL('data/tiles/13/6985/3172.json', location.href), new Response('bad'));

@@ -10,5 +10,5 @@
     "allowUmdGlobalAccess": true,
     "types": ["leaflet", "react", "react-dom"]
   },
-  "include": ["src"]
+  "include": ["src", "shared"]
 }

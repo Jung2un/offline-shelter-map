@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "build",
+    "noEmitOnError": true,
+    "skipLibCheck": true,
+    "noImplicitAny": true
+  },
+  "include": ["scripts/*.ts", "tests/*.ts", "shared"]
+}

@@ -31,7 +31,7 @@ README는 기능 소개를, 이 문서는 실행·설치·배포 및 검증 범�
 
 ## 바로 실행하기 (Windows)
 
-필수: Python 3.10 이상. 웹·네이티브 빌드 전에 Node.js 22 이상과 npm으로 아래 UI 빌드를 실행하세요.
+필수: Python 3.10 이상. Leaflet 1.9.4는 빌드할 때 npm 패키지에서 복사해 앱 안에 포함합니다. 웹·네이티브 빌드 전에 Node.js 22 이상과 npm으로 아래 UI 빌드를 실행하세요.
 
 ```powershell
 cd D:\p\offline-shelter-map
@@ -55,9 +55,12 @@ src/
   backup.ts, bridge.ts   저장 키 검증·병합과 창 간 타일 복사
   offline.ts, app-update.ts  다운로드, 오프라인 검사, 업데이트
   drawer.ts, search.ts, region.ts, pins.ts, settings.ts, guide.ts, location.ts
+worker/sw.ts             서비스 워커 원본
+shared/offline-core.ts   페이지와 워커의 공통 저장·검증 코드
+scripts/build-ui.ts      React 번들, 워커 및 Leaflet 오프라인 자산 생성
 www/                     앱 화면 및 오프라인 자산
   ui.js                  npm run build 생성 파일 (Git 제외)
-  sw.js, offline-core.js 서비스 워커와 공유 캐시 검증
+  sw.js, offline-core.js 빌드 시 생성되는 서비스 워커와 캐시 모듈
   style.css, panel.css   기본 스타일과 현재 UI 스타일
   data/                  정제 장소/역/노선/지도 인덱스
     tiles/               대용량 지도 타일 (Git 제외)
@@ -199,7 +202,7 @@ python scripts/check_assets.py
 node --check www/ui.js
 ```
 
-설치된 Chromium 실행 파일 경로를 환경 변수 `CHROME`으로 지정하고 `node tests/transfer.browser.cjs`를 실행합니다. 테스트는 별도 포트에서 두 사이트를 띄우고, 서울시청 주변 실타일 9개로 창 간 복사·손상 복구·독립 저장소 백업·오프라인 재실행을 확인합니다.
+설치된 Chromium 실행 파일 경로를 환경 변수 `CHROME`으로 지정하고 `npm test` 후 `npm run test:browser`를 실행합니다. `PREVIOUS_WWW`에 이전 빌드의 www 경로를 지정하면 그 버전의 서비스 워커와 캐시 모듈에서 업데이트를 검증합니다. 테스트는 별도 포트에서 두 사이트를 띄우고, 서울시청 주변 실타일 9개로 창 간 복사·손상 복구·독립 저장소 백업·오프라인 재실행을 확인합니다.
 
 주소 이전은 사용자가 연 창과 정확한 출발·도착 origin을 확인한 뒤 MessageChannel로 진행합니다. JSON 백업은 앱 전용 키 5개만 읽습니다. `saved`, `custom-places`, `recent-searches`, `emergency-kit-v1`, `transit-lines`의 이름과 배열 형식은 그대로 유지합니다. 저장 중 실패하면 변경한 키를 원래 값으로 복원합니다. 백업 파일에 타일은 포함되지 않습니다. 두 주소 모두 HTTPS로 배포하고 기존 주소에서 자동 리디렉션하지 마세요.
 

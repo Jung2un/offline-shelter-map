@@ -1,10 +1,9 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const api = {};
-require('node:vm').runInNewContext(require('./source.cjs').source('backup'), { exports: api });
-const { validate, merge, snapshot } = api;
+import { validate, merge, snapshot } from '../src/backup';
+import { test } from 'node:test';
+import * as assert from 'node:assert/strict';
+
 const pin = { id: 'custom-test', name: '집', lat: 37.5, lon: 127 };
-function store() {
+function store(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map([
     ['saved', '["mart-a"]'],
     ['custom-places', JSON.stringify([pin])],
@@ -43,7 +42,10 @@ test('bad backups cannot introduce unknown fields, duplicate pins or invalid coo
     { ...incoming, saved: [{}] },
   ])
     assert.throws(() => validate(bad));
-  assert.equal(validate({ ...incoming, pins: [{ ...pin, html: 'untrusted' }] }).pins[0].html, undefined);
+  assert.equal(
+    'html' in validate({ ...incoming, pins: [{ ...pin, html: 'untrusted' }] }).pins[0],
+    false,
+  );
 });
 test('storage failure rolls back favorites and leaves pins intact', () => {
   const storage = store(),

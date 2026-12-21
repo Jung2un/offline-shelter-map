@@ -66,7 +66,7 @@ export function validate(data: unknown): Backup {
     pins,
   };
 }
-export function snapshot(storage: Storage): Backup {
+export function snapshot(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): Backup {
   const read = (key: string) => {
     const raw = storage.getItem(key);
     return raw === null ? undefined : JSON.parse(raw);
@@ -80,7 +80,11 @@ export function snapshot(storage: Storage): Backup {
     lines: read('transit-lines'),
   });
 }
-export function merge(storage: Storage, incoming: Backup, known: Set<string>) {
+export function merge(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  incoming: Backup,
+  known: Set<string>,
+) {
   const local = snapshot(storage);
   // Retain existing raw objects and all IDs, including currently unavailable facilities.
   const originals: Place[] = JSON.parse(storage.getItem('custom-places') ?? '[]');

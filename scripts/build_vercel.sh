@@ -12,7 +12,7 @@ if [[ ! -f "$archive" ]]; then
 fi
 python3 scripts/tile_bundle.py restore "$archive"
 python3 scripts/check_assets.py
-node --test tests/*.test.cjs
+npm run test:unit
 # Build a unique service worker for both Git imports and CLI deployments.
 export GITHUB_SHA="${VERCEL_GIT_COMMIT_SHA:-${VERCEL_DEPLOYMENT_ID:-$(git rev-parse HEAD)}}"
 python3 scripts/build_offline_manifest.py

@@ -1,0 +1,6 @@
+artifacts/
+www/data/tiles/
+www/offline-manifest.json
+android/
+ios/
+docs/

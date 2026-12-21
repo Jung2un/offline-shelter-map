@@ -21,7 +21,7 @@ function initSearchDrawer(){
   const q=input.value.trim(),needle=normalize(q);$('#drawer-clear').hidden=!q;
   if(!needle){
    rows=[];$('#search-summary').textContent='';
-   list.innerHTML=(recent.length?'<div class="suggestion-heading"><strong>최근 검색</strong><button id="clear-recent" class="quiet">전체 지우기</button></div><div class="recent-chips">'+recent.map((r,i)=>`<button data-recent="${i}">↶ ${esc(r)}</button>`).join('')+'</div>':'')+'<div class="suggestion-heading"><strong>지역으로 이동</strong></div><div class="quick-regions"><button data-region="서울특별시">서울<span>25개 구 →</span></button><button data-region="경기도">경기<span>31개 시·군 →</span></button></div><p class="search-hint">장소명이나 주소 일부만 입력해도 찾을 수 있어요.</p>';
+   list.innerHTML=(recent.length?'<div class="suggestion-heading"><strong>최근 검색</strong><button id="clear-recent" class="quiet">전체 지우기</button></div><div class="recent-chips">'+recent.map((r,i)=>`<button data-recent="${i}">${esc(r)}</button>`).join('')+'</div>':'')+'<div class="suggestion-heading"><strong>지역으로 이동</strong></div><div class="quick-regions"><button data-region="서울특별시">서울<span>25개 구 →</span></button><button data-region="경기도">경기<span>31개 시·군 →</span></button></div><p class="search-hint">장소명이나 주소 일부만 입력해도 찾을 수 있어요.</p>';
    const clear=$('#clear-recent');if(clear)clear.onclick=()=>{recent=[];persist('recent-searches',[]);paint()};return;
   }
   const regional=kind==='all'?regions.filter(s=>normalize(s).includes(needle)).map(name=>({type:'region',name})):[];

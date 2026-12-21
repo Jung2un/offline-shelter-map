@@ -1,15 +1,23 @@
-// Incremental download and optional local-only verification UI.
+// The Pages build stamps each release into a separate shell cache.
 importScripts('./offline-core.js');
-const BASE=new URL('./',self.location),SHELL=OfflineCore.prefix+'shell-4';
+const BASE=new URL('./',self.location),SHELL=OfflineCore.prefix+'shell-dev';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const response=await fetch(new URL('offline-manifest.json',BASE),{cache:'no-store'});
  if(!response.ok)throw Error('Manifest unavailable');
  const m=OfflineCore.validateManifest(await response.json()),cache=await caches.open(SHELL);
  for(const f of m.files.filter(f=>!f.path.startsWith('data/tiles/'))){const url=new URL(f.path,BASE);const r=await fetch(url,{cache:'no-store'});if(!await OfflineCore.valid(r,f))throw Error('Invalid shell: '+f.path);await cache.put(url,r)}
  await cache.put(new URL('offline-manifest.json',BASE),new Response(JSON.stringify(m),{headers:{'Content-Type':'application/json'}}));
- await self.skipWaiting();
 })()));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// Keep serving the current shell until the user accepts or all old tabs close.
+self.addEventListener('message',event=>{
+ if(event.data?.type==='APPLY_UPDATE')event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ // Only retire old UI caches. Completed maps and partial downloads have separate names.
+ const old=(await caches.keys()).filter(name=>name.startsWith(OfflineCore.prefix+'shell-')&&name!==SHELL);
+ await Promise.allSettled(old.map(name=>caches.delete(name)));
+})()));
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(event.request.method!=='GET'||u.origin!==BASE.origin||!u.pathname.startsWith(BASE.pathname))return;

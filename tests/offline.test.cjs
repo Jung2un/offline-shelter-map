@@ -55,7 +55,7 @@ test('page can read saved tiles directly from the completed snapshot',async()=>{
 test('worker updates app code while keeping previously downloaded map data',async()=>{
  const events={},base='https://example.test/offline-shelter-map/',version='v4444444444444444';
  await c.activate({version,totalBytes:2,files:[{}]});
- const snapshot=await caches.open(c.cacheName(version)),shell=await caches.open(c.prefix+'shell-4');
+ const snapshot=await caches.open(c.cacheName(version)),shell=await caches.open(c.prefix+'shell-dev');
  for(const file of ['index.html','map.js','data/tile-index.json']){
   await snapshot.put(base+file,new Response('old '+file));
   await shell.put(base+file,new Response('new '+file));
@@ -66,4 +66,36 @@ test('worker updates app code while keeping previously downloaded map data',asyn
  assert.equal(await request('','navigate'),'new index.html');
  assert.equal(await request('map.js?v=31'),'new map.js');
  assert.equal(await request('data/tile-index.json'),'old data/tile-index.json');
+});
+
+test('new shell waits for approval and only retires older shell caches on activation',async()=>{
+ const events={},deleted=[];
+ let skips=0,claimed=false;
+ const base='https://example.test/offline-shelter-map/';
+ const old=c.prefix+'shell-4',current=c.prefix+'shell-dev';
+ const body='new app',manifest={version:'v0123456789abcdef',files:[
+  {path:'index.html',bytes:body.length,sha256:await c.digest(Buffer.from(body))}
+ ]};
+ const context={
+  URL,Response,OfflineCore:c,importScripts(){},
+  caches:{...caches,keys:async()=>[old,current,c.meta,c.cacheName(manifest.version),'other-shell-4'],delete:async k=>deleted.push(k)},
+  fetch:async url=>new Response(url.pathname.endsWith('.json')?JSON.stringify(manifest):body),
+  self:{location:base+'sw.js',addEventListener:(type,fn)=>events[type]=fn,
+   skipWaiting:async()=>{skips++},clients:{claim:async()=>{claimed=true}}}
+ };
+ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../www/sw.js'),'utf8'),context);
+ async function trigger(type,data){
+  let pending;
+  events[type]({data,waitUntil:p=>pending=p});
+  await pending;
+ }
+ await trigger('install');
+ await trigger('message',{type:'OTHER'});
+ assert.equal(skips,0);
+ assert.deepEqual(deleted,[]);
+ await trigger('message',{type:'APPLY_UPDATE'});
+ assert.equal(skips,1);
+ await trigger('activate');
+ assert.equal(claimed,true);
+ assert.deepEqual(deleted,[old]);
 });

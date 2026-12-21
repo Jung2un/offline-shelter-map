@@ -5,9 +5,10 @@
  const setStatus=s=>{status.textContent=s;q('#offline-state').textContent=s};
  if(native){q('#offline-download').hidden=true;setStatus('오프라인 사용 가능');return}
  q('#offline-help-text').textContent='아이폰은 Safari 공유 → 홈 화면에 추가 후, 추가한 앱에서 전체 지도를 저장하세요. 처음 다운로드할 때 인터넷이 필요합니다.';
+ let updates;
  let busy=false,controller=null,manifest=null;
  const base=new URL('./',location.href),size=n=>(n/1024/1024).toFixed(0)+' MB';
- function controls(running,verifyOnly=false){busy=running;start.disabled=running;verify.disabled=running;pause.hidden=!running||verifyOnly;q('#verify-pause').hidden=!running||!verifyOnly}
+ function controls(running,verifyOnly=false){busy=running;updates?.setBusy(running);start.disabled=running;verify.disabled=running;pause.hidden=!running||verifyOnly;q('#verify-pause').hidden=!running||!verifyOnly}
  function update(done,bytes,m,verifyOnly,reused,downloaded,progress,note){progress.max=m.files.length;progress.value=done;note.textContent=verifyOnly?`인터넷 사용 없이 저장된 파일 확인 중 · ${done.toLocaleString()} / ${m.files.length.toLocaleString()}개 확인. 파일을 다운로드하거나 수정하지 않습니다.`:`${done.toLocaleString()} / ${m.files.length.toLocaleString()}개 준비 · 기존 파일 ${reused.toLocaleString()}개 재사용 · 새로 받은 파일 ${downloaded.toLocaleString()}개 (${size(bytes)}). 화면을 열어 두세요.`}
  async function getManifest(network=true){
   let r;
@@ -77,6 +78,9 @@
  window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
  if(!isSecureContext||!('serviceWorker'in navigator)||!('caches'in window)){setStatus('HTTPS 주소로 접속해 주세요');note.textContent='이 브라우저에서는 오프라인 저장을 사용할 수 없습니다.';start.disabled=true;verify.disabled=true;return}
  start.disabled=true;verify.disabled=true;
- try{await navigator.serviceWorker.register(new URL('sw.js',base),{scope:base.pathname});await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('저장 기능 준비 시간이 초과되었습니다.')),90000))]);start.disabled=false;verify.disabled=false;await inspect()}
+ try{
+  const registration=await navigator.serviceWorker.register(new URL('sw.js',base),{scope:base.pathname,updateViaCache:'none'});
+  if(registration)updates=watchAppUpdates(registration);
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('저장 기능 준비 시간이 초과되었습니다.')),90000))]);start.disabled=false;verify.disabled=false;await inspect()}
  catch(e){setStatus('오프라인 준비 실패');note.textContent='인터넷 연결 후 앱을 다시 열어 주세요. '+e.message}
 })();

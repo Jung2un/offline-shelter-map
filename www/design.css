@@ -77,3 +77,28 @@ button:disabled { cursor:default }
   #map .leaflet-bottom { bottom:calc(86px + env(safe-area-inset-bottom)) }
   #panel:not(.expanded) { height:min(62dvh,560px) }
 }
+
+/* App update */
+#app-update {
+  width:min(360px,calc(100% - 36px)); padding:28px 22px 22px;
+  text-align:center; color:var(--ink); background:white;
+}
+#app-update::backdrop { background:rgba(14,32,28,.4); backdrop-filter:blur(4px) }
+.update-icon {
+  display:grid; place-items:center; width:60px; height:60px; margin:0 auto;
+  border-radius:21px; color:var(--primary); background:#e6f4ef;
+}
+.update-icon .icon { width:29px; height:29px; stroke-width:1.8 }
+#update-title { font-size:22px; margin:18px 0 8px; letter-spacing:-.7px }
+#update-note,#update-error { color:var(--muted); font-size:14px; margin:0; line-height:1.65 }
+.update-actions { display:grid; grid-template-columns:2fr 3fr; gap:10px; margin-top:24px }
+.update-actions button { border:0; min-height:50px; font-size:15px; padding:10px 4px }
+#update-later { background:var(--wash) }
+#update-error { margin-top:12px }
+#show-update { width:100%; background:#e6f4ef; color:var(--primary); border:0; padding:14px; margin-bottom:12px; font-weight:700 }
+#show-update .icon { margin-right:6px; width:18px; height:18px }
+#show-update:disabled { opacity:.6 }
+@media(prefers-reduced-motion:no-preference){
+  #app-update[open] { animation:show-update .18s ease-out }
+  @keyframes show-update { from { opacity:0; transform:translateY(8px) } }
+}

@@ -49,3 +49,13 @@ console.log('PASS: missing coordinates, distance, text escaping, region/search f
  state.selected.lon=null;update();
  assert.ok(!elements['#naver'].disabled&&elements['#kakao'].disabled);
 }
+
+require('node:test').test('saved list includes all kinds outside viewport and ignores search filters',()=>{
+ const pin={id:'custom-home',name:'집',kind:'custom',lat:35.1,lon:129};
+ state.places.push(pin,{...pin,id:'mart-2',kind:'mart'});
+ state.saved=new Set(['a','b','d','mart-2',pin.id]);
+ state.filter='saved';state.region='경기도';state.query='수원';
+ assert.deepEqual(Array.from(queryPlaces(true),p=>p.id).sort(),['a','b','custom-home','d','mart-2']);
+ state.saved.delete('b');
+ assert.deepEqual(Array.from(queryPlaces(true),p=>p.id).sort(),['a','custom-home','d','mart-2']);
+});

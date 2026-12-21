@@ -12,14 +12,25 @@ function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';cl
 function distance(a,b){if(!Number.isFinite(b.lat)||!Number.isFinite(b.lon))return Infinity;const rad=Math.PI/180;const dlat=(b.lat-a.lat)*rad,dlon=(b.lon-a.lon)*rad;const x=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
 function fmt(d){if(!Number.isFinite(d))return '좌표 없음';return d<1000?Math.round(d/10)*10+'m':(d/1000).toFixed(1)+'km'}
 function external(url){if(window.Android)Android.openExternal(url);else if(window.webkit?.messageHandlers?.external)window.webkit.messageHandlers.external.postMessage(url);else window.open(url,'_blank','noopener')}
-function queryPlaces(visibleOnly=false){const center=state.location||{lat:map.getCenter().lat,lon:map.getCenter().lng};return state.places.filter(p=>(!visibleOnly||(Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&map.getBounds().contains([p.lat,p.lon])))&&(state.filter==='saved'?state.saved.has(p.id):p.kind===state.filter)&&(!state.region||p.region===state.region)&&(!state.query||`${p.name} ${p.address} ${p.district}`.toLowerCase().includes(state.query))).map(p=>({...p,d:distance(center,p)})).sort((a,b)=>a.d-b.d)}
+function queryPlaces(visibleOnly=false){
+ const center=state.location||{lat:map.getCenter().lat,lon:map.getCenter().lng};
+ return state.places.filter(p=>{
+  // Saved places belong to the user, independent of the current map or search.
+  if(state.filter==='saved')return state.saved.has(p.id);
+  if(p.kind!==state.filter||state.region&&p.region!==state.region)return false;
+  if(state.query&&!`${p.name} ${p.address} ${p.district}`.toLowerCase().includes(state.query))return false;
+  return !visibleOnly||(Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&map.getBounds().contains([p.lat,p.lon]));
+ }).map(p=>({...p,d:distance(center,p)})).sort((a,b)=>a.d-b.d);
+}
 function render(){
  $('.panel-controls').hidden=state.filter==='saved';
  document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===state.filter);b.setAttribute('aria-pressed',b.dataset.filter===state.filter)});
- const items=queryPlaces(true);$('#result-count').textContent=`${state.filter==='saved'?'저장':state.filter==='mart'?'마트':'대피소'} ${items.length.toLocaleString()}곳`;
+ const saved=state.filter==='saved',items=queryPlaces(true);
+ const rows=saved?items:items.slice(0,state.limit);
+ $('#result-count').textContent=`${saved?'저장한 곳':state.filter==='mart'?'마트':'대피소'} ${items.length.toLocaleString()}곳`;
  $('#sort-label').textContent=state.location?'GPS 기준 · 직선거리':'지도 중심 기준 · 직선거리';
- $('#results').innerHTML=items.slice(0,state.limit).map(p=>`<button class="place" data-id="${esc(p.id)}" role="listitem"><span class="place-icon ${p.kind}">${p.kind==='mart'?cartIcon:p.kind==='custom'?icon('star'):icon('house')}</span><span class="place-content"><strong>${esc(p.name)} ${state.saved.has(p.id)?icon('star'):''}</strong><p>${esc(p.address||'주소 미등록')}</p><small>${esc(p.district)} · ${p.kind==='shelter'?'민방위 대피시설':p.kind==='custom'?'내가 추가한 장소':'마트'}${p.underground===true?' · 지하 확인':''}</small></span><span class="distance">${fmt(p.d)}</span></button>`).join('')||'<div class="empty">이 지도 안에는 해당 장소가 없습니다.<br>지도를 움직이거나 확대해 보세요.</div>';
- $('#more').hidden=items.length<=state.limit;drawMarkers(items);
+ $('#results').innerHTML=rows.map(p=>`<button class="place" data-id="${esc(p.id)}" role="listitem"><span class="place-icon ${p.kind}">${p.kind==='mart'?cartIcon:p.kind==='custom'?icon('star'):icon('house')}</span><span class="place-content"><strong>${esc(p.name)} ${state.saved.has(p.id)?icon('star'):''}</strong><p>${esc(p.address||'주소 미등록')}</p><small>${esc(p.district)} · ${p.kind==='shelter'?'민방위 대피시설':p.kind==='custom'?'내가 추가한 장소':'마트'}${p.underground===true?' · 지하 확인':''}</small></span><span class="distance">${fmt(p.d)}</span></button>`).join('')||(saved?'<div class="empty">아직 저장한 장소가 없어요.</div>':'<div class="empty">이 지도 안에는 해당 장소가 없습니다.<br>지도를 움직이거나 확대해 보세요.</div>');
+ $('#more').hidden=rows.length===items.length;drawMarkers(items);
 }
 function drawMarkers(items){
  markerLayer.clearLayers();const b=map.getBounds().pad(.05),z=map.getZoom(),groups=new Map();
@@ -42,7 +53,7 @@ function showPlace(id){
  }
  if(p.kind==='custom'){showCustomPlace(p);return}
  $('#detail-kind').textContent=p.kind==='shelter'?'서울·경기 민방위 대피시설':'서울 마트';
- $('#detail-body').innerHTML=`<h2 id="place-title">${esc(p.name)}</h2><p class="detail-address">${esc(p.address||'주소 미등록')}</p><p class="detail-meta">${p.kind==='shelter'?(p.underground?'지하층 표기 있음':'지하층 정보 없음'):'마트·슈퍼'} · ${esc(p.updated||'자료 날짜 없음')}</p><div class="actions"><button id="save-place" class="primary">${saveLabel(state.saved.has(p.id))}</button></div><section class="external-maps">
+ $('#detail-body').innerHTML=`<h2 id="place-title" tabindex="-1" autofocus>${esc(p.name)}</h2><p class="detail-address">${esc(p.address||'주소 미등록')}</p><p class="detail-meta">${p.kind==='shelter'?(p.underground?'지하층 표기 있음':'지하층 정보 없음'):'마트·슈퍼'} · ${esc(p.updated||'자료 날짜 없음')}</p><div class="actions"><button id="save-place" class="primary">${saveLabel(state.saved.has(p.id))}</button></div><section class="external-maps">
   <h3>다른 지도에서 보기</h3>
   <p id="connection-note" role="status"></p>
   <button id="naver" aria-describedby="connection-note">네이버 지도에서 검색${icon('external-link')}</button>

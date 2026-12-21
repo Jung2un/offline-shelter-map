@@ -102,3 +102,33 @@ button:disabled { cursor:default }
   #app-update[open] { animation:show-update .18s ease-out }
   @keyframes show-update { from { opacity:0; transform:translateY(8px) } }
 }
+
+/* Focus the dialog heading without opening the keyboard or highlighting Close. */
+dialog h2[tabindex="-1"]:focus { outline:none }
+#danger-back { width:44px; height:44px; padding:0; color:var(--ink) }
+#danger-back .icon { width:22px; height:22px }
+#region-dialog {
+  --visible-height:100dvh;
+  --sheet-height:min(560px,78dvh,calc(var(--visible-height) - 24px));
+  position:fixed; margin:0 auto; bottom:auto;
+  top:calc(var(--visible-top,0px) + (var(--visible-height) - var(--sheet-height)) / 2);
+  height:var(--sheet-height); max-height:none; padding:12px 16px;
+}
+#region-title { font-size:20px; margin:0 }
+#region-dialog .dialogtop { margin-bottom:8px }
+#region-dialog .search { margin-bottom:6px }
+#region-options { scroll-padding-block:6px }
+#offline-download { margin-top:0; padding:16px }
+#offline-download p { margin:6px 0; line-height:1.5 }
+#offline-download p:empty,#offline-download [hidden] { display:none }
+#offline-download progress { width:100%; height:8px; accent-color:var(--primary) }
+.download-actions { margin-top:12px }
+.download-actions button,.offline-check button { font-size:14px; padding:12px }
+.offline-check { margin-top:12px; border-top:1px solid var(--line) }
+.offline-check summary { font-size:13px; padding:14px 0 0; color:var(--ink) }
+.offline-check[open] summary { padding-bottom:6px }
+.offline-check p { font-size:13px }
+#verify-status { color:var(--primary); font-weight:700 }
+.offline-check button { width:100%; margin-top:6px }
+#region-dialog .search:focus-within { border-color:var(--primary); box-shadow:0 0 0 2px #11645222 }
+#region-query:focus-visible { outline:none }

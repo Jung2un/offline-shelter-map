@@ -11,7 +11,7 @@ async function harness(){
   if(!stores.has(name))stores.set(name,new Map());const data=stores.get(name);
   return {match:async key=>data.get(String(key))?.clone(),put:async(key,r)=>{writes++;data.set(String(key),r.clone())},keys:async()=>[...data.keys()].map(url=>({url}))};
  }};
- const document={querySelector:key=>{if(!elements.has(key))elements.set(key,{setAttribute(){}});return elements.get(key)}};
+ const document={querySelector:key=>{if(!elements.has(key))elements.set(key,{open:key==='.offline-check',setAttribute(){}});return elements.get(key)}};
  const bodies=new Map();
  const context=vm.createContext({URL,Response,Event,AbortController,crypto:webcrypto,caches,document,location:{href:base+'index.html'},isSecureContext:true,setTimeout:()=>{},navigator:{serviceWorker:{ready:Promise.resolve(),register:async()=>{}},storage:{persist:async()=>true}},window:{caches,addEventListener(){},dispatchEvent(){}},fetch:async url=>{
   const u=new URL(url);requests.push(u.pathname);
@@ -47,11 +47,13 @@ test('update reuses completed and interrupted snapshots; only changed/missing fi
  assert.equal((await h.core.active()).version,m.version);
  const cache=await h.caches.open(h.core.cacheName(m.version));
  for(const f of files)assert.equal(await h.core.valid(await cache.match(base+f.path),f),true);
- assert.match(h.elements.get('#download-note').textContent,/기존 파일 2개 재사용 · 새로 받은 파일 3개/);
+ assert.equal(h.elements.get('#download-note').textContent,'');
+ assert.equal(h.elements.get('#download-status').textContent,'지도 업데이트 완료');
  assert.equal(h.elements.get('#download-progress').hidden,true);
  // A repeated click verifies the existing target and downloads no file again.
  h.requests.length=0;await h.elements.get('#download-start').onclick();
  assert.deepEqual(h.requests,['/map/offline-manifest.json']);
+ assert.equal(h.elements.get('#download-status').textContent,'이미 최신 지도예요');
 });
 
 test('verification uses no network, writes no files, and clearly reports completion',async()=>{
@@ -59,7 +61,9 @@ test('verification uses no network, writes no files, and clearly reports complet
  const before=h.writes;await h.elements.get('#download-verify').onclick();
  assert.equal(h.writes,before);assert.deepEqual(h.requests,[]);
  assert.match(h.elements.get('#verify-status').textContent,/검사 완료/);
- assert.match(h.elements.get('#verify-note').textContent,/다운로드하거나 변경한 파일은 없습니다/);
+ assert.equal(h.elements.get('#verify-note').textContent,'');
+ assert.equal(h.elements.get('#verify-help').hidden,true);
+ assert.equal(h.elements.get('#download-verify').hidden,true);
  assert.equal(h.elements.get('#verify-progress').hidden,true);
 });
 
@@ -68,7 +72,8 @@ test('verification reports missing files without trying to repair them',async()=
  h.stores.get(h.core.cacheName('v1111111111111111')).delete(base+'data/missing.json');await h.start();
  const before=h.writes;await h.elements.get('#download-verify').onclick();
  assert.equal(h.writes,before);assert.deepEqual(h.requests,[]);
- assert.match(h.elements.get('#verify-note').textContent,/1개 파일이 누락/);
+ assert.equal(h.elements.get('#verify-status').textContent,'지도 파일 오류 발견');
+ assert.equal(h.elements.get('#download-start').textContent,'지도 복구');
 });
 
 test('failed update keeps the prior complete map active and resumes valid target files',async()=>{
@@ -81,4 +86,13 @@ test('failed update keeps the prior complete map active and resumes valid target
  await h.elements.get('#download-start').onclick();
  assert.deepEqual(h.requests,['/map/offline-manifest.json','/map/data/missing.json']);
  assert.equal((await h.core.active()).version,'v2222222222222222');
+});
+
+test('unavailable release metadata cannot report a current map',async()=>{
+ const h=await harness();
+ await h.seed('v1111111111111111',[['index.html','old']],true);
+ await h.start();await h.elements.get('#download-start').onclick();
+ assert.equal(h.elements.get('#download-status').textContent,'업데이트 확인 실패');
+ assert.equal((await h.core.active()).version,'v1111111111111111');
+ assert.deepEqual(h.requests,['/map/offline-manifest.json']);
 });

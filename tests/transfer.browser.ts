@@ -60,7 +60,7 @@ async function run() {
   const release = new Map(files);
   const previous = process.env.PREVIOUS_WWW;
   if (previous) {
-    for (const name of ['sw.js', 'offline-core.js'])
+    for (const name of ['sw.js', 'offline-core.js', 'data/manifest.json', 'data/places.json'])
       files.set(name, fs.readFileSync(previous + '/' + name));
   } else {
     files.set(
@@ -112,6 +112,8 @@ async function run() {
     await p.waitForSelector('#about[open]');
     const places: Place[] = JSON.parse(files.get('data/places.json').toString());
     const saved = ['mart', 'shelter'].map((kind) => places.find((p) => p.kind === kind).id);
+    const retired: Place = JSON.parse(release.get('data/manifest.json').toString()).retired[0];
+    saved.push(retired.id);
     await p.evaluate((ids) => {
       localStorage.setItem('recent-searches', '["시청"]');
       localStorage.setItem('emergency-kit-v1', '["water"]');
@@ -145,7 +147,8 @@ async function run() {
     await p.click('#info');
     await p.getByText('오프라인 준비 완료', { exact: true }).waitFor();
     assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
-    console.log('deferred update, five settings and active offline snapshot OK');
+    assert.match(await p.textContent('#coverage'), /6,946/);
+    console.log('deferred update, latest shelter data, five settings and active offline snapshot OK');
     await p.evaluate(async () => {
       const cache = await caches.open((await caches.keys()).find((k) => k.includes('data-v')));
       await cache.put(new URL('data/tiles/13/6985/3172.json', location.href), new Response('bad'));
@@ -154,7 +157,7 @@ async function run() {
     await p.click('#transfer button.primary');
     const page = await popup;
     await page.getByText(/합치기/).click();
-    await page.getByText(/3곳 추가 완료/).waitFor();
+    await page.getByText(/4곳 추가 완료/).waitFor();
     assert.equal(await page.locator('.line-choice.selected').count(), 1);
     assert.equal(await page.isChecked('[data-kit=water]'), true);
     assert.equal(await page.evaluate(() => localStorage.getItem('recent-searches')), '["시청"]');
@@ -177,7 +180,7 @@ async function run() {
     await installed.click('#transfer summary');
     await installed.setInputFiles('#transfer input', backup);
     await installed.getByText(/합치기/).click();
-    await installed.getByText(/3곳 추가 완료/).waitFor();
+    await installed.getByText(/4곳 추가 완료/).waitFor();
     assert.deepEqual(
       await installed.evaluate(() =>
         ['recent-searches', 'emergency-kit-v1', 'transit-lines'].map((k) =>
@@ -188,16 +191,22 @@ async function run() {
     );
     await installed.click('#about .close');
     await installed.click('[data-filter=saved]');
-    assert.equal(await installed.locator('.place').count(), 3);
+    assert.equal(await installed.locator('.place').count(), 4);
     await separate.close();
     console.log('backup into isolated app storage OK');
     await context.setOffline(true);
     await page.goto(newSite + '/');
     await page.waitForSelector('#startup', { state: 'hidden' });
     await page.click('[data-filter=saved]');
-    assert.equal(await page.locator('.place').count(), 3);
+    assert.equal(await page.locator('.place').count(), 4);
+    await page.locator('[data-id="' + retired.id + '"]').click();
+    assert.match(await page.innerText('#detail-body'), /다른 대피소/);
+    assert.equal(await page.locator('#naver').count(), 0);
+    await page.click('#detail .close');
     await page.click('[data-filter=shelter]');
     await page.click('#search');
+    await page.fill('#drawer-query', retired.name);
+    await page.getByText('검색 결과가 없어요').waitFor();
     await page.click('[data-search-kind=station]');
     await page.fill('#drawer-query', '마포');
     await page.waitForSelector('.suggestion');
@@ -241,7 +250,7 @@ async function run() {
     await page.click('#detail .close');
     await page.reload();
     await page.click('[data-filter=saved]');
-    assert.equal(await page.locator('.place').count(), 5);
+    assert.equal(await page.locator('.place').count(), 6);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('custom-places')).length), 2);
     assert.deepEqual(errors, []);
     console.log('offline restart, saved list, station and recent search OK');

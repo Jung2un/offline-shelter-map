@@ -112,7 +112,13 @@ test('worker updates app code while keeping previously downloaded map data', asy
   await c.activate({ version, totalBytes: 2, files: [fixture] });
   const snapshot = await caches.open(c.cacheName(version)),
     shell = await caches.open(c.prefix + 'shell-dev');
-  for (const file of ['index.html', 'ui.js', 'data/tile-index.json']) {
+  for (const file of [
+    'index.html',
+    'ui.js',
+    'data/places.json',
+    'data/manifest.json',
+    'data/tile-index.json',
+  ]) {
     await snapshot.put(base + file, new Response('old ' + file));
     await shell.put(base + file, new Response('new ' + file));
   }
@@ -142,6 +148,8 @@ test('worker updates app code while keeping previously downloaded map data', asy
   }
   assert.equal(await request('', 'navigate'), 'new index.html');
   assert.equal(await request('ui.js?v=31'), 'new ui.js');
+  assert.equal(await request('data/places.json'), 'new data/places.json');
+  assert.equal(await request('data/manifest.json'), 'new data/manifest.json');
   assert.equal(await request('data/tile-index.json'), 'old data/tile-index.json');
 });
 

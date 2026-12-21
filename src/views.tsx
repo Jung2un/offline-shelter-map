@@ -44,6 +44,7 @@ const PlaceRow = memo(function PlaceRow({
       </span>
       <span className="place-content">
         <strong>
+          {p.retired ? `[${p.status}] ` : null}
           {p.name} {saved && <Icon name="star" />}
         </strong>
         <p>{p.address || '주소 미등록'}</p>

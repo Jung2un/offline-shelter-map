@@ -43,7 +43,7 @@ export function Transfer({ places, onMerge }: TransferProps) {
         setIncoming(validate(e.data.data));
         window.oldTileSource = tileSource(e.ports[0]);
         report(
-          '두 창을 열어 두고 아래에서 지도를 저장하세요. 기존 파일을 복사하고 부족한 파일만 내려받아요. 연결이 끊기면 최대 750MB를 사용해요.',
+          '두 창을 열어 두고 아래에서 지도를 저장하세요. 기존 파일을 복사하고 부족한 파일만 내려받아요. 연결이 끊기면 최대 771MB를 사용해요.',
         );
       } catch {
         report('장소를 읽지 못했어요. 백업 파일을 확인해 주세요.');
@@ -97,7 +97,7 @@ export function Transfer({ places, onMerge }: TransferProps) {
         (result.added ? result.added + '곳 추가 완료. ' : '설정을 확인하고 기존 장소를 유지했어요. ') +
           (result.missing ? result.missing + '곳은 현재 목록에 없어요. ' : '') +
           (window.oldTileSource
-            ? '두 창을 열어 둔 채 아래에서 지도를 저장하세요. 연결이 끊기면 최대 750MB를 사용해요.'
+            ? '두 창을 열어 둔 채 아래에서 지도를 저장하세요. 연결이 끊기면 최대 771MB를 사용해요.'
             : '아래에서 오프라인 지도를 저장하세요.'),
       );
     } catch {

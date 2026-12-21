@@ -13,4 +13,5 @@ interface Place extends Point {
   updated?: string;
   status?: string;
   source?: string;
+  retired?: boolean;
 }

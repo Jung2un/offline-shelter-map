@@ -84,14 +84,14 @@ python scripts/tile_bundle.py pack
 # 생성: artifacts/korea-tiles.zip, artifacts/korea-tiles.zip.sha256
 ```
 
-두 파일을 GitHub Release 첨부파일 또는 별도 파일 저장소로 공유하세요. 현재 배포용 Release 태그는 `map-data-2026-11-02`입니다. 다른 PC에서는 두 파일을 같은 폴더에 내려받고:
+두 파일을 GitHub Release 첨부파일 또는 별도 파일 저장소로 공유하세요. 현재 배포용 Release 태그는 `map-data-2026-12-21`입니다. 다른 PC에서는 두 파일을 같은 폴더에 내려받고:
 
 ```powershell
 python scripts/tile_bundle.py restore artifacts/korea-tiles.zip
 python scripts/check_assets.py
 ```
 
-복원은 SHA-256과 저장소의 타일 인덱스 일치를 검사합니다. 데이터 업데이트 시 타일 ZIP·체크섬·`tile-index.json`을 같은 버전으로 배포해야 합니다. 원본 OSM PBF와 수집 실험 파일은 이 저장소에 포함하지 않습니다. 자동 원본 수집 파이프라인은 아직 정리되지 않았으며, 현재 정제 스냅샷을 사용합니다.
+복원은 SHA-256과 저장소의 타일 인덱스 일치를 검사합니다. 데이터 업데이트 시 타일 ZIP·체크섬·`tile-index.json`을 같은 버전으로 배포해야 합니다. 원본 OSM PBF와 수집 실험 파일은 이 저장소에 포함하지 않습니다. 원본을 준비한 뒤 갱신하는 방법은 `docs/DATA.md`를 참고하세요.
 
 ## Android APK 빌드·추출·설치 (Windows)
 
@@ -186,7 +186,7 @@ Mac에서 `ios/Gyeot.xcodeproj`를 열고 Team과 Bundle Identifier를 설정한
 `.github/workflows/pages.yml`은 main push 또는 수동 실행 시 아래 과정을 수행합니다.
 
 1. 소스를 체크아웃합니다.
-2. `map-data-2026-11-02` Release에서 `korea-tiles.zip`과 SHA-256 파일을 내려받습니다.
+2. `map-data-2026-12-21` Release에서 `korea-tiles.zip`과 SHA-256 파일을 내려받습니다.
 3. `scripts/tile_bundle.py restore`로 타일을 복원하고 자산·테스트를 검사합니다.
 4. 새 오프라인 manifest를 생성하고 `www/`만 GitHub Pages에 배포합니다.
 
@@ -237,7 +237,7 @@ git push origin main
 
 ## 데이터 / 라이선스
 
-2026-11-02 수집 기준: 대피소 6,947개, 마트 1,034개. 출처별 날짜·URL은 `www/data/manifest.json`, 상세 범위와 한계는 `docs/DATA.md` 참고.
+2026-12-21 갱신 기준: 대피소 6,946개, 마트 1,039개 (경기 대피소는 2026-11-02 수집본 유지). 출처별 날짜·URL은 `www/data/manifest.json`, 상세 범위와 한계는 `docs/DATA.md` 참고.
 
 자체 코드 MIT (`LICENSE`). OSM 파생 데이터 ODbL 1.0, Natural Earth Public Domain, Pretendard SIL OFL 1.1, Leaflet BSD-2-Clause. 공공 장소 자료는 원본별 이용조건·출처표시를 따릅니다. 앱 코드의 MIT가 지도/글꼴/공공데이터 라이선스를 대체하지 않습니다. 타일을 별도 파일로 배포하더라도 출처와 데이터 라이선스를 유지해야 합니다.
 

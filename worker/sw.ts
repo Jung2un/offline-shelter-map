@@ -55,7 +55,10 @@ worker.addEventListener('fetch', (event) => {
       const key =
         event.request.mode === 'navigate' ? new URL('index.html', BASE).href : u.origin + u.pathname;
       const shell = await (await caches.open(SHELL)).match(key);
-      if (!u.pathname.startsWith(new URL('data/', BASE).pathname) && shell) return shell;
+      // The station and facility lists are verified with the current shell.
+      // Keep only tile geometry and its index coupled to a completed download.
+      const path = u.pathname.slice(BASE.pathname.length);
+      if (shell && path !== 'data/tile-index.json' && !path.startsWith('data/tiles/')) return shell;
       if (active) {
         const cached = await (await caches.open(OfflineCore.cacheName(active.version))).match(key);
         if (cached) return cached;

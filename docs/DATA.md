@@ -1,15 +1,20 @@
-# 데이터 인수인계
+# 지도 데이터 · 2026-12-21
 
-- 정제 결과: `www/data/places.json` 7,981개 (대피소 6,947 / 마트 1,034)
-- 좌표 없는 원본 19개는 보존하지만 지도·현재 지도 범위 목록에서는 제외
-- 대피소: 서울 25구와 경기 31시군 공개 파일의 사용 중 시설. 이름·주소 중복 정리, 좌표계 변환. 지하 여부는 명칭 표기를 기반으로 하므로 모두 현장 확인한 시설은 아님
-- 마트: 서울 대규모점포/기타식품판매업의 영업 중 자료를 선별하고 OSM 가게 노드로 보완. 서점 오분류 일부 제거. 누락·중복 가능
-- 지도: Geofabrik South Korea OSM 2026-10-31 스냅샷, Natural Earth 육지 경계
-- `tiles/7`: 축소 개요, `tiles/13`: 상세 구역. 런타임은 현재 화면의 타일만 읽고 메모리 캐시를 제한
-- 지하철: OSM 관계 기반 24개 수도권 노선. 역 노드는 전국 1,328개. 실제 운행 상태나 전체 역의 완전성을 보장하지 않음
-- 원본 데이터 링크와 라이선스: `www/data/manifest.json`
-- 지도 출처: https://www.openstreetmap.org/copyright / https://download.geofabrik.de/asia/south-korea.html / https://www.naturalearthdata.com/
+- 대피소 6,946곳 중 서울 25개 구 2,901곳은 12월 21일 서울열린데이터광장 인허가 자료를 반영했습니다. 경기 31개 시군 4,045곳은 경기데이터드림 원본 서버 응답 오류로 11월 2일 수집본을 유지했습니다.
+- 서울 마트 1,039곳은 대규모점포·기타식품판매업 자료에서 선별하고 OpenStreetMap으로 보완했습니다. 누락이나 중복이 있을 수 있습니다.
+- 전체 7,985곳 중 좌표가 없는 21곳은 지도에 표시하지 않습니다. 사용 중단·휴업·폐업 등 12곳은 기존 즐겨찾기에서 상태를 확인할 수 있도록 manifest의 retired에 별도로 보존합니다. 개인 핀과 즐겨찾기는 배포 데이터에 포함되지 않습니다.
+- 시설 개방 여부와 영업 상태는 실시간 정보가 아닙니다. 지하 여부는 명칭을 기준으로 분류했습니다.
+- Geofabrik South Korea 2026-12-20 21:21 UTC (한국 12월 21일 06:21) 기반 개요·상세 타일 7,962개, 역 1,316개, 수도권 노선 24개를 수록했습니다. 역과 노선은 실제 운행 상황과 다를 수 있습니다. Natural Earth 육지 경계는 유지했습니다.
+- 출처와 이용 조건은 [manifest](../www/data/manifest.json), [OpenStreetMap](https://www.openstreetmap.org/copyright), [Geofabrik](https://download.geofabrik.de/asia/south-korea.html), [Natural Earth](https://www.naturalearthdata.com/)를 참고하세요.
 
-이 저장소는 정제된 스냅샷으로 실행합니다. 원본 수집/가공 실험 스크립트는 경로·작업 순서가 정리되지 않아 실행 가능한 갱신 파이프라인으로 포함하지 않았습니다. 원본 스냅샷과 임시 작업물은 기존 Codex 작업 폴더에 남아 있습니다. 새 데이터 수집 시 스키마·중복·좌표·수록 범위를 검증하고 manifest, tile-index와 타일 묶음을 함께 갱신하세요.
+## 이번 스냅샷 재생성
 
-개인 저장 위치는 배포 데이터에 들어가지 않습니다. 개발 중 브라우저에 만든 개인 핀도 이 프로젝트 폴더로 복사하지 않습니다.
+기존 ID를 유지하기 위해 직전 버전(296f11f)의 www/data에서 시작합니다. Python 3.12와 osmium 4.4.0, pyproj가 필요합니다. 서울열린데이터광장 OA-16149, OA-16096, OA-16080의 12월 21일 CSV(CP949)를 raw/에 숫자 파일명으로 저장하고 Geofabrik south-korea-261220.osm.pbf를 raw/kr.pbf로 준비합니다.
+
+```sh
+python scripts/osm_tiles.py raw/kr.pbf raw/generated
+python scripts/refresh_places.py
+python scripts/check_snapshot.py raw/generated
+```
+
+raw/generated에서 places, manifest, labels, stations, transit, tile-index JSON 및 tiles 디렉터리만 검토 후 www/data로 교체합니다. 기존 타일과 섞이지 않도록 주의하세요. 다음 갱신 때는 날짜와 원본 해시, 선별 기준, 시설 ID 변동을 검토하고 DEV.md에 따라 새 Release와 두 빌드 설정을 함께 갱신합니다.

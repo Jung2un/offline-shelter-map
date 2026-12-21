@@ -53,7 +53,7 @@
     if (!a) {
       q('.offline-check').hidden = true;
       setStatus('아직 저장하지 않았어요');
-      note.textContent = '약 750MB · Wi-Fi 사용 권장';
+      note.textContent = '약 771MB · Wi-Fi 사용 권장';
       return;
     }
     const c = await caches.open(OfflineCore.cacheName(a.version));

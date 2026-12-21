@@ -18,7 +18,11 @@ async function readJSON<T>(path: string): Promise<T> {
 }
 async function readMapFile(path: string, signal: AbortSignal) {
   // Cache Storage is also available to the page when Safari has no controlling worker yet.
-  if (typeof OfflineCore !== 'undefined' && 'caches' in globalThis) {
+  const useSnapshot =
+    path.startsWith('data/tiles/') ||
+    path === 'data/tile-index.json' ||
+    !globalThis.navigator?.serviceWorker?.controller;
+  if (useSnapshot && typeof OfflineCore !== 'undefined' && 'caches' in globalThis) {
     try {
       const saved = await OfflineCore.saved(new URL(path, location.href).href);
       if (saved?.ok) return await saved.json();
@@ -115,7 +119,18 @@ class LocalMap {
     this.feedback = document.querySelector<HTMLElement>('#map-feedback');
     this.recovery = document.querySelector<HTMLElement>('#map-recovery');
     const retry = () => this.draw();
-    window.addEventListener('offline-map-ready', retry);
+    window.addEventListener('offline-map-ready', async () => {
+      try {
+        const index = await readJSON<typeof this.index>('data/tile-index.json');
+        this.index = index;
+        this.cache = new Map();
+        this.pending = new Map();
+      } catch (error) {
+        console.warn('지도 목록을 다시 읽지 못했어요.', error);
+      } finally {
+        retry();
+      }
+    });
     window.addEventListener('online', retry);
     navigator.serviceWorker?.addEventListener('controllerchange', retry);
     document.addEventListener('visibilitychange', () => {
@@ -135,6 +150,7 @@ class LocalMap {
   async tile(key: string): Promise<FeatureRow[]> {
     if (this.cache.has(key)) return this.cache.get(key);
     if (!this.index[key]) return [];
+    const { cache, pending } = this;
     if (!this.pending.has(key))
       this.pending.set(
         key,
@@ -155,11 +171,11 @@ class LocalMap {
                 f[3] = [west, south, east, north];
               }
             }
-            this.cache.set(key, a);
-            while (this.cache.size > 180) this.cache.delete(this.cache.keys().next().value);
+            cache.set(key, a);
+            while (cache.size > 180) cache.delete(cache.keys().next().value);
             return a;
           })
-          .finally(() => this.pending.delete(key)),
+          .finally(() => pending.delete(key)),
       );
     return this.pending.get(key);
   }

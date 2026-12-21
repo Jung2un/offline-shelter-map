@@ -92,7 +92,8 @@ function queryPlaces(visibleOnly = false) {
     .filter((p) => {
       // Saved places belong to the user, independent of the current map or search.
       if (state.filter === 'saved') return state.saved.has(p.id);
-      if (p.kind !== state.filter || (state.region && p.region !== state.region)) return false;
+      if (p.retired || p.kind !== state.filter || (state.region && p.region !== state.region))
+        return false;
       if (state.query && !`${p.name} ${p.address} ${p.district}`.toLowerCase().includes(state.query))
         return false;
       return (
@@ -215,6 +216,24 @@ function showPlace(id: string) {
     showCustomPlace(p);
     return;
   }
+  if (p.retired) {
+    $('#detail-kind').textContent =
+      p.kind === 'shelter' ? '대피시설 · ' + p.status : '마트 · ' + p.status;
+    $('#detail-body').innerHTML =
+      `<h2 id="place-title" tabindex="-1" autofocus>${esc(p.name)}</h2><p>${esc(p.address)}</p><p>${p.kind === 'shelter' ? '현재 대피소로 사용할 수 없어요. 다른 대피소를 선택하세요.' : '폐업한 매장입니다.'}</p><button id="save-place">저장 해제</button>`;
+    $('#save-place').onclick = () => {
+      const next = new Set(state.saved);
+      next.delete(id);
+      if (persist('saved', [...next])) {
+        state.saved = next;
+        clearPlaceSelection();
+        $('#detail').close();
+        render();
+      }
+    };
+    if (!$('#detail').open) $('#detail').showModal();
+    return;
+  }
   $('#detail-kind').textContent = p.kind === 'shelter' ? '서울·경기 민방위 대피시설' : '서울 마트';
   $('#detail-body').innerHTML =
     `<h2 id="place-title" tabindex="-1" autofocus>${esc(p.name)}</h2><p class="detail-address">${esc(p.address || '주소 미등록')}</p><p class="detail-meta">${p.kind === 'shelter' ? (p.underground ? '지하층 표기 있음' : '지하층 정보 없음') : '마트·슈퍼'} · ${esc(p.updated || '자료 날짜 없음')}</p><div class="actions"><button id="save-place" class="primary">${saveLabel(state.saved.has(p.id))}</button></div><section class="external-maps">
@@ -334,11 +353,12 @@ let map: L.Map,
         counts: { shelter: number; mart: number };
         collected: string;
         coverageNote: string;
+        retired?: Place[];
         sources: { name: string; url: string; license: string }[];
       }>('data/manifest.json'),
     ]);
     map = result[0];
-    state.places = result[1];
+    state.places = result[1].concat(result[2].retired ?? []);
     const meta = result[2];
     markerLayer = L.layerGroup().addTo(map);
     $('#region').onchange = () => {

@@ -29,8 +29,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download map-data-2026-11-02 --pattern 'korea-tiles.zip*' --dir artifacts
+          gh release download map-data-2026-12-21 --pattern 'korea-tiles.zip*' --dir artifacts
           python scripts/tile_bundle.py restore artifacts/korea-tiles.zip
+          python scripts/check_snapshot.py www/data c26c84a4cacd4bc3e7d72a7af4c67ac34a951a5f13435a83db873d442538a6e8
           python scripts/check_assets.py
       - name: Validate and build offline inventory
         run: |

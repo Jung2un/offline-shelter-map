@@ -57,7 +57,7 @@ function initSearchDrawer() {
   function candidates() {
     if (indexed !== state.places) {
       indexed = state.places;
-      cache = indexItems([...indexed, ...stations]);
+      cache = indexItems([...indexed.filter((p) => !p.retired), ...stations]);
     }
     return cache;
   }

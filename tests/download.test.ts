@@ -14,6 +14,7 @@ async function harness() {
     manifest: Inventory;
   const caches = {
     keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
     open: async (name: string) => {
       if (!stores.has(name)) stores.set(name, new Map());
       const data = stores.get(name);
@@ -131,6 +132,8 @@ test('update reuses completed and interrupted snapshots; only changed/missing fi
     ].sort(),
   );
   assert.equal((await h.core.active()).version, m.version);
+  assert.equal(h.stores.has(h.core.cacheName('v1111111111111111')), false);
+  assert.equal(h.stores.has(h.core.cacheName('v2222222222222222')), false);
   const cache = await h.caches.open(h.core.cacheName(m.version));
   for (const f of files) assert.equal(await h.core.valid(await cache.match(base + f.path), f), true);
   assert.equal(h.elements.get('#download-note').textContent, '');
@@ -187,6 +190,7 @@ test('failed update keeps the prior complete map active and resumes valid target
   await h.start();
   await h.elements.get('#download-start').onclick();
   assert.equal((await h.core.active()).version, 'v1111111111111111');
+  assert.equal(await (await h.core.saved(base + 'index.html')).text(), 'old');
   h.bodies.set('/map/data/missing.json', 'tile');
   h.requests.length = 0;
   await h.elements.get('#download-start').onclick();

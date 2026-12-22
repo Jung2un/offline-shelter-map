@@ -46,6 +46,15 @@ var OfflineCore = (function (root: typeof globalThis) {
         { headers: { 'Content-Type': 'application/json' } },
       ),
     );
+    // The verified map is committed. Cleanup failures must not undo activation.
+    try {
+      for (const name of await otherSnapshots(manifest.version)) {
+        if ((await active())?.version !== manifest.version) break;
+        await caches.delete(name).catch(() => false);
+      }
+    } catch {
+      // Retry on the next successful update, even for the same version.
+    }
   }
   // Read the completed snapshot directly, including before a worker controls the page.
   async function saved(url: string) {
@@ -53,20 +62,17 @@ var OfflineCore = (function (root: typeof globalThis) {
     if (!a) return null;
     return (await caches.open(cacheName(a.version))).match(url);
   }
-  // Reuse only this app's snapshots, including interrupted downloads.
-  async function reuseSources(version: string): Promise<FileSource[]> {
+  // Only exact map cache names for this app are eligible for reuse or deletion.
+  async function otherSnapshots(version: string) {
     const target = cacheName(version),
-      names = await caches.keys();
-    return Promise.all(
-      names
-        .filter(
-          (n) =>
-            n !== target &&
-            n.startsWith(prefix + 'data-') &&
-            /^v[0-9a-f]{16}$/.test(n.slice((prefix + 'data-').length)),
-        )
-        .map((n) => caches.open(n)),
+      data = cacheName('');
+    return (await caches.keys()).filter(
+      (name) =>
+        name !== target && name.startsWith(data) && /^v[0-9a-f]{16}$/.test(name.slice(data.length)),
     );
+  }
+  async function reuseSources(version: string): Promise<FileSource[]> {
+    return Promise.all((await otherSnapshots(version)).map((name) => caches.open(name)));
   }
   async function prepareFile(
     cache: Cache,

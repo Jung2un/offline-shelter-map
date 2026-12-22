@@ -202,7 +202,6 @@
         );
         q('.offline-check').hidden = false;
         start.textContent = '지도 업데이트 확인';
-        // Retain the previous complete snapshot until a future explicit storage cleanup.
       };
       if (navigator.locks)
         await navigator.locks.request(

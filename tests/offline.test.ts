@@ -7,6 +7,8 @@ import { webcrypto } from 'node:crypto';
 const fixture = { path: 'index.html', bytes: 0, sha256: '0'.repeat(64) };
 const stores = new Map();
 const caches = {
+  keys: async () => [...stores.keys()] as string[],
+  delete: async (name: string) => stores.delete(name),
   open: async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
     const s = stores.get(name);
@@ -206,4 +208,32 @@ test('new shell waits for approval and only retires older shell caches on activa
   await trigger('activate');
   assert.equal(claimed, true);
   assert.deepEqual(deleted, [old]);
+});
+
+test('activation prunes only obsolete maps and retries cleanup on a same-version update', async () => {
+  const old = 'v5555555555555555',
+    version = 'v6666666666666666',
+    partial = c.cacheName('v7777777777777777'),
+    keep = [c.meta, c.prefix + 'shell-dev', c.cacheName(old) + '-backup', 'other-data-' + old],
+    manifest = { version, totalBytes: 2, files: [fixture] };
+  await c.activate({ ...manifest, version: old });
+  for (const name of [...keep, partial, c.cacheName(old)]) await caches.open(name);
+  await (await caches.open(c.cacheName(version))).put('tile', new Response('ok'));
+  const remove = caches.delete;
+  try {
+    caches.delete = async (name) => {
+      if (name === c.cacheName(old)) throw Error('busy');
+      return remove(name);
+    };
+    await c.activate(manifest);
+  } finally {
+    caches.delete = remove;
+  }
+  assert.equal((await c.active()).version, version);
+  assert.equal(stores.has(partial), false);
+  assert.equal(stores.has(c.cacheName(old)), true);
+  await c.activate(manifest);
+  assert.equal(stores.has(c.cacheName(old)), false);
+  for (const name of keep) assert.ok(stores.has(name));
+  assert.equal(await (await c.saved('tile')).text(), 'ok');
 });

@@ -60,7 +60,7 @@ worker.addEventListener('fetch', (event) => {
       const path = u.pathname.slice(BASE.pathname.length);
       if (shell && path !== 'data/tile-index.json' && !path.startsWith('data/tiles/')) return shell;
       if (active) {
-        const cached = await (await caches.open(OfflineCore.cacheName(active.version))).match(key);
+        const cached = await OfflineCore.saved(key);
         if (cached) return cached;
       }
       if (shell) return shell;

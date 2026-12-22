@@ -10,20 +10,22 @@ async function harness() {
   const stores = new Map(),
     elements = new Map(),
     requests: string[] = [];
+  const written: string[] = [];
   let writes = 0,
     manifest: Inventory;
   const caches = {
     keys: async () => [...stores.keys()],
-    delete: async (name: string) => stores.delete(name),
     open: async (name: string) => {
       if (!stores.has(name)) stores.set(name, new Map());
       const data = stores.get(name);
       return {
         match: async (key: string | URL) => data.get(String(key))?.clone(),
         put: async (key: string | URL, r: Response) => {
+          written.push(String(key));
           writes++;
           data.set(String(key), r.clone());
         },
+        delete: async (key: string) => data.delete(String(key)),
         keys: async () => [...data.keys()].map((url) => ({ url })),
       };
     },
@@ -86,6 +88,7 @@ async function harness() {
     bodies,
     file,
     seed,
+    written,
     get writes() {
       return writes;
     },
@@ -132,8 +135,6 @@ test('update reuses completed and interrupted snapshots; only changed/missing fi
     ].sort(),
   );
   assert.equal((await h.core.active()).version, m.version);
-  assert.equal(h.stores.has(h.core.cacheName('v1111111111111111')), false);
-  assert.equal(h.stores.has(h.core.cacheName('v2222222222222222')), false);
   const cache = await h.caches.open(h.core.cacheName(m.version));
   for (const f of files) assert.equal(await h.core.valid(await cache.match(base + f.path), f), true);
   assert.equal(h.elements.get('#download-note').textContent, '');
@@ -190,7 +191,6 @@ test('failed update keeps the prior complete map active and resumes valid target
   await h.start();
   await h.elements.get('#download-start').onclick();
   assert.equal((await h.core.active()).version, 'v1111111111111111');
-  assert.equal(await (await h.core.saved(base + 'index.html')).text(), 'old');
   h.bodies.set('/map/data/missing.json', 'tile');
   h.requests.length = 0;
   await h.elements.get('#download-start').onclick();
@@ -206,4 +206,47 @@ test('unavailable release metadata cannot report a current map', async () => {
   assert.equal(h.elements.get('#download-status').textContent, '업데이트 확인 실패');
   assert.equal((await h.core.active()).version, 'v1111111111111111');
   assert.deepEqual(h.requests, ['/map/offline-manifest.json']);
+});
+
+test('legacy migration, staged repair, manual cleanup, UI-only release and offline reads', async () => {
+  const h = await harness();
+  const index = 'data/tile-index.json', tile = 'data/tiles/13/1/1.json', other = 'data/tiles/13/1/2.json';
+  const old = 'v1111111111111111', mapVersion = 'v2222222222222222';
+  await h.seed(old, [['index.html', 'old'], [index, 'index'], [tile, 'same'], [other, 'old']], true);
+  const app = await h.file('index.html', 'new UI');
+  const m = {
+    version: 'v3333333333333333', mapVersion, totalBytes: 21,
+    files: [app, await h.file(index, 'next'), await h.file(tile, 'same'), await h.file(other, 'new')],
+  };
+  h.setManifest(m);
+  h.bodies.set('/map/' + index, 'next');
+  await h.start();
+  h.written.length = 0;
+  const update = () => h.elements.get('#download-start').onclick();
+  const read = async (path: string) => (await h.core.saved(base + path)).text();
+  await update();
+  assert.equal(await read(index), 'index');
+  assert.equal(await read(other), 'old');
+  assert.equal((await h.core.storage()).spare, 4);
+  await h.core.storage(true);
+  assert.equal((await h.core.storage()).entries, 0);
+  assert.equal(await read(tile), 'same');
+  h.bodies.set('/map/' + other, 'new');
+  await update();
+  assert.equal((await h.core.active()).version, mapVersion);
+  assert.equal(await read(index), 'next');
+  assert.equal(await read(other), 'new');
+  assert.equal(await read(tile), 'same');
+  assert.equal(h.written.includes(base + tile), false);
+  assert.equal(h.stores.get(h.core.cacheName(old)).has(base + other), false);
+  assert.equal((await h.core.storage()).bytes, 11);
+  assert.equal((await h.core.storage()).entries, 0);
+  h.setManifest({ ...m, version: 'v4444444444444444', files: [await h.file('index.html', 'changed'), ...m.files.slice(1)] });
+  h.requests.length = h.written.length = 0;
+  await update();
+  assert.deepEqual(h.requests, ['/map/offline-manifest.json']);
+  assert.deepEqual(h.written, []);
+  assert.equal(h.elements.get('#download-status').textContent, '이미 최신 지도예요');
+  await h.elements.get('#download-verify').onclick();
+  assert.equal(h.elements.get('#verify-status').textContent, '검사 완료 · 이상 없음');
 });

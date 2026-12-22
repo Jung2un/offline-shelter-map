@@ -23,14 +23,11 @@ export function send(report: (text: string) => void) {
     clearTimeout(timeout);
     cancel();
     const { port1, port2 } = new MessageChannel();
-    const cache = OfflineCore.active()
-      .then((a) => (a ? caches.open(OfflineCore.cacheName(a.version)) : null))
-      .catch((): null => null);
     port1.onmessage = async ({ data: path }) => {
       if (typeof path !== 'string' || !tile.test(path)) return;
       let bytes: ArrayBuffer | undefined;
       try {
-        const response = await (await cache)?.match(new URL(path, location.href));
+        const response = await OfflineCore.saved(new URL(path, location.href).href);
         if (response?.ok) bytes = await response.arrayBuffer();
       } catch {}
       port1.postMessage({ path, bytes }, bytes ? [bytes] : []);

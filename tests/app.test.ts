@@ -183,3 +183,17 @@ test('switching categories clears only the previous selection and its tooltip', 
     assert.equal(state.filter, to);
   }
 });
+
+test('emergency ranking excludes invalid, retired and non-shelter places regardless of filters', () => {
+  const nearby = vm.runInContext('nearestShelters', context);
+  const point = { lat: 37, lon: 127 };
+  const site = { kind: 'shelter', ...point };
+  const sites = [
+    { ...site, retired: true }, { ...site, kind: 'mart' }, { ...site, kind: 'custom' },
+    { ...site, lat: null }, { ...site, lon: NaN }, { ...site, lat: 361 },
+    ...[4, 1, 3, 2].map((id) => ({ ...site, id, lat: 37 + id / 1000 })),
+  ];
+  assert.equal(nearby(point, sites).map((r: { p: { id: number } }) => r.p.id).join(), '1,2,3');
+  assert.equal(nearby(point, sites.slice(0, 6)).length, 0);
+  assert.equal(nearby(point, [site]).length, 1);
+});

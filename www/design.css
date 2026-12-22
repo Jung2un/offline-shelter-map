@@ -44,7 +44,7 @@ button:disabled { cursor:default }
 #add-pin .add-pin-icon,#locate .icon { width:21px; height:21px; margin:0; stroke:currentColor }
 #add-pin span,#locate span { font-size:11px; margin-top:3px }
 .map-actions .zoom-buttons button { width:44px; height:44px; min-height:44px }
-#map-footer { grid-template-columns:repeat(4,minmax(0,1fr)); padding:6px; border-radius:var(--sheet); box-shadow:var(--float) }
+#map-footer { grid-template-columns:repeat(5,minmax(0,1fr)); padding:6px; border-radius:var(--sheet); box-shadow:var(--float) }
 #map-footer button,#map-footer #guide-open { flex-direction:column; gap:4px; padding:6px 0; font-size:12px; min-height:52px; border:0; border-radius:var(--radius); color:var(--muted) }
 #map-footer .icon,#map-footer #guide-open .icon { width:21px; height:21px }
 #map-footer button.active { color:white; background:var(--primary) }
@@ -176,3 +176,38 @@ html:not(.pointer-input) #panel .search:focus-within {
 .move-notice button { background:transparent; color:white; min-height:44px; border:0; font-size:14px; font-weight:700; padding:10px 14px }
 .move-notice button+button { padding-left:8px }
 .map-dock:has(#toast[style*="block"]) .move-notice { display:none }
+
+/* Emergency view keeps the map interactive above the results. */
+#map-footer button { white-space:nowrap }
+#map-footer #emergency-open { color:#bd302e; background:#fff0ee; font-weight:700 }
+@media(max-width:355px) {
+  #map-footer button,#map-footer #guide-open { font-size:11px }
+  #map-footer { padding:4px; gap:1px }
+}
+.urgent-mode :is(.map-dock,#panel,#info,#add-pin,.map-actions,.mapnote) { visibility:hidden; pointer-events:none }
+#emergency {
+  position:fixed; z-index:950; bottom:0; left:50%; transform:translateX(-50%);
+  width:min(100%,480px); background:white; color:var(--ink); border-radius:22px 22px 0 0;
+  padding:10px 17px max(14px,env(safe-area-inset-bottom)); box-shadow:0 -4px 26px #17332b21;
+  max-height:55vh; max-height:55dvh; overflow:auto; overscroll-behavior:contain;
+}
+.urgent-head,#emergency-list button { display:flex; align-items:center; gap:10px }
+.urgent-head h2 { font-size:18px; margin:0; flex:1 }
+#emergency-close { width:44px; height:44px; padding:0; border:none; background:var(--wash); border-radius:50% }
+#emergency-status,#emergency p,#emergency-list small { font-size:12px; color:var(--muted); line-height:1.45 }
+#emergency-status { margin:3px 0 9px }
+#emergency p { margin:6px 0 0; background:var(--wash); padding:9px; border-radius:10px }
+#emergency-list button { width:100%; min-height:48px; text-align:left; padding:10px 0; border:0; border-top:1px solid var(--line); background:white; border-radius:0; font-size:14px }
+#emergency-list button[aria-pressed=true] { background:#eaf5f1 }
+#emergency-list span { flex:1; min-width:0 }
+#emergency-list small { display:block; margin-top:3px }
+#emergency-list strong { color:var(--primary); white-space:nowrap; font-size:15px }
+#emergency-list i,.urgent-marker b {
+  display:grid; place-items:center; border-radius:50%; width:28px; height:28px;
+  font:700 14px system-ui; color:white; background:var(--primary); flex:none;
+}
+.urgent-marker { display:grid; place-items:center }
+.urgent-marker b { width:34px; height:34px; border:2px solid white; box-shadow:0 2px 7px #0004 }
+#emergency-list button:first-child i,.urgent-marker.nearest b { background:#bd302e }
+.urgent-marker.chosen b { outline:4px solid #17332b55; transform:scale(1.15) }
+#emergency-list #urgent-all { justify-content:center; color:var(--primary); font-weight:700 }

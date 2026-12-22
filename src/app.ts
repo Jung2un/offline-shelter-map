@@ -258,6 +258,149 @@ function showPlace(id: string) {
   updateMapLinks();
   if (!$('#detail').open) $('#detail').showModal();
 }
+// Emergency results ignore the current drawer, search and viewport filters.
+function nearestShelters(origin: Point, places: Place[]) {
+  return places
+    .filter((p) => p.kind === 'shelter' && !p.retired &&
+      Number.isFinite(p.lat) && Number.isFinite(p.lon) &&
+      Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180)
+    .map((p) => ({ p, d: distance(origin, p) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+}
+
+let emergencyActive = false;
+let emergencyFix: ((point: Point | null, accuracy?: number) => void) | undefined;
+function initEmergency() {
+  const panel = $('#emergency'), open = $('#emergency-open'), list = $('#emergency-list');
+  const layer = L.layerGroup();
+  let center: L.LatLng, zoom: number, origin: Point;
+  let rows: ReturnType<typeof nearestShelters> = [];
+  let selected = -1;
+  let gps = false;
+  const hiddenLayers: L.Layer[] = [];
+  function frame() {
+    if (!emergencyActive) return;
+    const bounds = L.latLngBounds([]);
+    if (selected < 0) bounds.extend([origin.lat, origin.lon]);
+    rows.forEach(({ p }, i) => {
+      if (selected < 0 || selected === i) bounds.extend([p.lat, p.lon]);
+    });
+    map.stop();
+    map.fitBounds(bounds, {
+      animate: false, maxZoom: selected < 0 ? 17 : 18,
+      paddingTopLeft: [30, 44],
+      paddingBottomRight: [30, Math.min(panel.offsetHeight + 38, map.getSize().y - 64)],
+    });
+  }
+  function choose(i: number) {
+    selected = selected === i ? -1 : i;
+    draw();
+    list.querySelectorAll('button')[i]?.focus({ preventScroll: true });
+  }
+  function draw() {
+    layer.clearLayers();
+    list.replaceChildren();
+    $('#emergency-title').textContent = rows.length ? '가까운 대피소 ' + rows.length + '곳' : '대피소 정보 없음';
+    L.circleMarker([origin.lat, origin.lon], {
+      radius: 8, color: '#fff', weight: 3, fillColor: gps ? '#2073de' : '#59665f',
+      fillOpacity: 1, interactive: false,
+    }).addTo(layer);
+    rows.forEach(({ p, d }, i) => {
+      const rank = i + 1;
+      const row = document.createElement('button');
+      row.setAttribute('aria-pressed', String(selected === i));
+      row.innerHTML = '<i>' + rank + '</i><span><b>' + esc(p.name) + '</b><small>' +
+        esc(p.address || '주소 미등록') + '</small></span><strong>' +
+        (d < 10 ? '10m 미만' : fmt(d)) + '</strong>';
+      row.onclick = () => choose(i);
+      list.append(row);
+      L.marker([p.lat, p.lon], {
+        title: rank + '. ' + p.name, alt: rank + '. ' + p.name,
+        zIndexOffset: selected === i ? 1000 : 3 - i,
+        icon: L.divIcon({
+          className: 'urgent-marker' + (i === 0 ? ' nearest' : '') + (i === selected ? ' chosen' : ''),
+          html: '<b>' + rank + '</b>', iconSize: [44, 44],
+        }),
+      }).on('click', () => choose(i)).addTo(layer);
+    });
+    if (selected >= 0) {
+      const back = document.createElement('button');
+      back.id = 'urgent-all';
+      back.textContent = '대피소 전체 보기';
+      back.onclick = () => choose(selected);
+      list.append(back);
+    }
+    frame();
+  }
+  function close() {
+    if (!emergencyActive) return;
+    emergencyActive = false;
+    if (emergencyFix) {
+      // Native bridges can reply after close. Consume that reply without moving the map.
+      emergencyFix = window.Android || window.webkit?.messageHandlers?.location ? () => {} : undefined;
+      ++locationRequestId;
+      locationBusy(false);
+      setLocationStatus('위치 확인을 종료했습니다.');
+    }
+    panel.hidden = true;
+    document.body.classList.remove('urgent-mode');
+    layer.clearLayers().remove();
+    for (const item of hiddenLayers.splice(0)) item.addTo(map);
+    map.stop();
+    map.setView(center, zoom, { animate: false });
+    clearTimeout(state.moveTimer);
+    open.focus({ preventScroll: true });
+  }
+  open.onclick = () => {
+    if (emergencyActive) return;
+    map.stop();
+    center = map.getCenter();
+    zoom = map.getZoom();
+    origin = { lat: center.lat, lon: center.lng };
+    emergencyActive = true;
+    gps = false;
+    selected = -1;
+    clearTimeout(state.moveTimer);
+    for (const item of [markerLayer, locationLayer, selectedPlaceLayer]) {
+      if (item && map.hasLayer(item)) {
+        hiddenLayers.push(item);
+        map.removeLayer(item);
+      }
+    }
+    document.body.classList.add('urgent-mode');
+    panel.hidden = false;
+    layer.addTo(map);
+    rows = nearestShelters(origin, state.places);
+    $('#emergency-status').textContent = '위치 확인 중 · 지도 중심 기준 직선거리';
+    draw();
+    $('#emergency-title').focus({ preventScroll: true });
+    emergencyFix = (point, accuracy) => {
+      if (!emergencyActive) return;
+      if (!point) {
+        $('#emergency-status').textContent = '위치 확인 불가 · 지도 중심 기준 직선거리';
+        return;
+      }
+      const id = rows[selected]?.p.id;
+      gps = true;
+      origin = point;
+      rows = nearestShelters(origin, state.places);
+      selected = rows.findIndex(({ p }) => p.id === id);
+      $('#emergency-status').textContent = '내 위치 기준 직선거리' +
+        (accuracy ? ' · 위치 오차 약 ' + Math.round(accuracy) + 'm' : '');
+      draw();
+    };
+    if (!$('#locate').disabled) void requestCurrentLocation();
+  };
+  $('#emergency-close').onclick = close;
+  window.addEventListener('resize', () => { if (emergencyActive) requestAnimationFrame(frame); });
+  document.addEventListener('keydown', (e) => {
+    if (emergencyActive && e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      close();
+    }
+  });
+}
 function locationBusy(busy: boolean) {
   const button = $('#locate');
   button.disabled = busy;
@@ -265,6 +408,14 @@ function locationBusy(busy: boolean) {
 }
 window.receiveLocation = (lat, lon, accuracy) => {
   locationBusy(false);
+  if (emergencyFix) {
+    const finish = emergencyFix;
+    emergencyFix = undefined;
+    const valid = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    setLocationStatus(valid ? '위치 확인 완료' : '위치 확인 불가');
+    finish(valid ? { lat, lon } : null, accuracy);
+    return;
+  }
   setLocationStatus(`위치 확인 완료 · 오차 약 ${Math.round(accuracy || 0)}m`);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
     toast('위치를 확인하지 못했습니다. 지도를 움직여 주변을 찾을 수 있습니다.');
@@ -296,6 +447,12 @@ window.locationFailed = (message) => {
   const text = message || 'GPS 위치를 확인하지 못했습니다. 지도 중심으로 검색할 수 있습니다.';
   $('#locate').title = text;
   setLocationStatus(text);
+  if (emergencyFix) {
+    const finish = emergencyFix;
+    emergencyFix = undefined;
+    finish(null);
+    return;
+  }
   toast(text);
 };
 function saveLabel(saved: boolean) {
@@ -415,6 +572,7 @@ let map: L.Map,
       render(false);
     };
     map.on('moveend', () => {
+      if (emergencyActive) return;
       clearTimeout(state.moveTimer);
       state.moveTimer = setTimeout(() => {
         state.limit = 40;
@@ -460,6 +618,7 @@ let map: L.Map,
     };
     initRegionPicker();
     initDrawerMotion();
+    initEmergency();
     render();
     document.fonts.ready.then(() => OfflineMap.draw());
     clearTimeout(startupTimer);

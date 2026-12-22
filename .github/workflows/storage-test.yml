@@ -1,0 +1,20 @@
+name: Map storage tests
+on:
+  push:
+    branches: [feature/map-storage]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npm run build
+      - name: Restore real tiles and test
+        run: |
+          bash scripts/build_vercel.sh
+          CHROME=$(which google-chrome) npm run test:browser

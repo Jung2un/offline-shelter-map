@@ -120,10 +120,15 @@
           bucket = m.tilesOnly && active ? active.bucket || active.version : m.version,
           c = await caches.open(OfflineCore.cacheName(bucket)),
           sources = verifyOnly ? [] : await OfflineCore.reuseSources(bucket);
+        let sameMap = false;
         if (!verifyOnly && m.tilesOnly && active) {
           const previous = await OfflineCore.inventory(c, active).catch((): null => null);
-          if (previous) OfflineCore.plan(m, previous);
-          else for (const f of m.files) f.keyed = true;
+          if (previous) {
+            OfflineCore.plan(m, previous);
+            sameMap = !!active.bucket && active.version === m.version &&
+              previous.files.length === m.files.length &&
+              previous.files.every((f, i) => f.path === m.files[i].path && f.sha256 === m.files[i].sha256);
+          } else for (const f of m.files) f.keyed = true;
         }
         const list = OfflineCore.listURL(m.tilesOnly ? m.version : undefined);
         const writeList = () => c.put(list,
@@ -201,10 +206,12 @@
           verified = true;
           return;
         }
-        if (!m.tilesOnly || (active?.bucket && active.version === m.version)) await writeList();
-        await OfflineCore.activate(m, m.tilesOnly ? bucket : undefined);
-        if (m.tilesOnly) await OfflineCore.storage(true).catch(() => undefined);
-        window.dispatchEvent(new Event('offline-map-ready'));
+        if (!sameMap) {
+          if (!m.tilesOnly || (active?.bucket && active.version === m.version)) await writeList();
+          await OfflineCore.activate(m, m.tilesOnly ? bucket : undefined);
+        }
+        if (m.tilesOnly) await OfflineCore.storage(true).catch((): void => {});
+        if (!sameMap || downloaded) window.dispatchEvent(new Event('offline-map-ready'));
         report(
           !active
             ? '지도 저장 완료'

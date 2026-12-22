@@ -245,7 +245,7 @@ test('legacy migration, staged repair, manual cleanup, UI-only release and offli
   h.requests.length = h.written.length = 0;
   await update();
   assert.deepEqual(h.requests, ['/map/offline-manifest.json']);
-  assert.equal(h.written.some((url) => url.includes('/data/')), false);
+  assert.deepEqual(h.written, []);
   assert.equal(h.elements.get('#download-status').textContent, '이미 최신 지도예요');
   await h.elements.get('#download-verify').onclick();
   assert.equal(h.elements.get('#verify-status').textContent, '검사 완료 · 이상 없음');

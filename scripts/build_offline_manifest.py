@@ -13,6 +13,9 @@ for p in sorted(root.rglob('*')):
     data=p.read_bytes()
     files.append({'path':p.relative_to(root).as_posix(),'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
 version='v'+hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()[:16]
-m={'version':version,'totalBytes':sum(f['bytes'] for f in files),'files':files}
+# Only the tile index and geometry must change together. The worker owns the UI and POIs.
+tiles=[f for f in files if f['path']=='data/tile-index.json' or f['path'].startswith('data/tiles/')]
+map_version='v'+hashlib.sha256(json.dumps(tiles,sort_keys=True).encode()).hexdigest()[:16]
+m={'version':version,'mapVersion':map_version,'totalBytes':sum(f['bytes'] for f in files),'files':files}
 (root/'offline-manifest.json').write_text(json.dumps(m,separators=(',',':')),encoding='utf-8')
 print(version,len(files),'files',m['totalBytes'],'bytes')

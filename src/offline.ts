@@ -35,6 +35,8 @@
     busy = running;
     updates?.setBusy(running);
     start.disabled = running;
+    clean.disabled = running;
+    refresh.disabled = running;
     verify.disabled = running;
     pause.hidden = !running || verifyOnly;
     q('#verify-pause').hidden = !running || !verifyOnly;
@@ -46,7 +48,7 @@
       signal: controller.signal,
     });
     if (!response.ok) throw Error('인터넷 연결 후 다시 시도해 주세요.');
-    return OfflineCore.validateManifest(await response.json());
+    return OfflineCore.mapOnly(OfflineCore.validateManifest(await response.json()));
   }
   async function inspect() {
     const a = await OfflineCore.active();
@@ -56,20 +58,19 @@
       note.textContent = '약 771MB · Wi-Fi 사용 권장';
       return;
     }
-    const c = await caches.open(OfflineCore.cacheName(a.version));
-    const mr = await c.match(new URL('offline-manifest.json', base));
-    if (!mr) {
+    const c = await caches.open(OfflineCore.cacheName(a.bucket || a.version));
+    const m = await OfflineCore.inventory(c, a);
+    if (!m) {
       setStatus('저장 목록 누락');
       start.textContent = '지도 다시 받기';
       return;
     }
-    const m = OfflineCore.validateManifest(await mr.json());
     const keys = new Set((await c.keys()).map((r) => r.url));
-    const complete = m.files.every((f) => keys.has(new URL(f.path, base).href));
+    const complete = m.files.every((f) => keys.has(OfflineCore.fileURL(f).href));
     setStatus(complete ? '오프라인 준비 완료' : '일부 파일 누락 · 이어받기 필요');
     progress.hidden = complete;
     progress.max = m.files.length;
-    progress.value = m.files.filter((f) => keys.has(new URL(f.path, base).href)).length;
+    progress.value = m.files.filter((f) => keys.has(OfflineCore.fileURL(f).href)).length;
     note.textContent = '';
     start.textContent = complete ? '지도 업데이트 확인' : '지도 이어받기';
   }
@@ -101,10 +102,10 @@
         let manifest: Inventory;
         if (verifyOnly) {
           if (!active) throw Error('먼저 지도를 저장해 주세요.');
-          const cache = await caches.open(OfflineCore.cacheName(active.version));
-          const saved = await cache.match(new URL('offline-manifest.json', base));
+          const cache = await caches.open(OfflineCore.cacheName(active.bucket || active.version));
+          const saved = await OfflineCore.inventory(cache, active);
           if (!saved) throw Error('저장 목록이 없어요. 지도를 다시 받아 주세요.');
-          manifest = OfflineCore.validateManifest(await saved.json());
+          manifest = saved;
         } else {
           try {
             manifest = await getManifest();
@@ -116,19 +117,32 @@
           }
         }
         const m = manifest,
-          c = await caches.open(OfflineCore.cacheName(m.version)),
-          sources = verifyOnly ? [] : await OfflineCore.reuseSources(m.version);
+          bucket = m.tilesOnly && active ? active.bucket || active.version : m.version,
+          c = await caches.open(OfflineCore.cacheName(bucket)),
+          sources = verifyOnly ? [] : await OfflineCore.reuseSources(bucket);
+        if (!verifyOnly && m.tilesOnly && active) {
+          const previous = await OfflineCore.inventory(c, active).catch((): null => null);
+          if (previous) OfflineCore.plan(m, previous);
+          else for (const f of m.files) f.keyed = true;
+        }
+        const list = OfflineCore.listURL(m.tilesOnly ? m.version : undefined);
+        const writeList = () => c.put(list,
+          new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }),
+        );
         if (!verifyOnly && window.oldTileSource) sources.push(window.oldTileSource);
         if (!verifyOnly) {
           if (navigator.storage?.persist) await navigator.storage.persist();
           const estimate = await navigator.storage?.estimate?.();
           const keys = new Set((await c.keys()).map((r) => r.url));
           const needed = m.files
-            .filter((f) => !keys.has(new URL(f.path, base).href))
+            .filter((f) => !keys.has(OfflineCore.fileURL(f).href))
             .reduce((n, f) => n + f.bytes, 0);
           if (estimate?.quota && estimate.quota - estimate.usage < needed * 1.1)
             throw Error('저장 공간이 부족합니다. 여유 공간을 확보한 뒤 다시 시도하세요.');
         }
+        // Record staged sizes for interrupted downloads. Never overwrite an active list.
+        if (!verifyOnly && m.tilesOnly && !(active?.bucket && active.version === m.version))
+          await writeList();
         if (!verifyOnly) report(active ? '지도 업데이트 중' : '지도 저장 중');
         let done = 0,
           cursor = 0,
@@ -137,14 +151,14 @@
         async function worker() {
           while (cursor < m.files.length && !controller.signal.aborted) {
             const f = m.files[cursor++],
-              url = new URL(f.path, base);
+              url = OfflineCore.fileURL(f);
             try {
               if (verifyOnly) {
                 if (!(await OfflineCore.valid(await c.match(url), f)))
                   throw Error('파일 검사 실패: ' + f.path);
               } else {
                 const result = await OfflineCore.prepareFile(c, sources, url, f, () => {
-                  const u = new URL(url);
+                  const u = new URL(f.path, base);
                   u.searchParams.set('offline-network', '1');
                   return fetch(u, { cache: 'no-store', signal: controller.signal });
                 });
@@ -187,11 +201,9 @@
           verified = true;
           return;
         }
-        await c.put(
-          new URL('offline-manifest.json', base),
-          new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }),
-        );
-        await OfflineCore.activate(m);
+        if (!m.tilesOnly || (active?.bucket && active.version === m.version)) await writeList();
+        await OfflineCore.activate(m, m.tilesOnly ? bucket : undefined);
+        if (m.tilesOnly) await OfflineCore.storage(true).catch(() => undefined);
         window.dispatchEvent(new Event('offline-map-ready'));
         report(
           !active
@@ -222,12 +234,51 @@
       progress.hidden = true;
       controls(false);
       controller = null;
+      if ((q('#map-storage') as HTMLDetailsElement).open) void showStorage();
       if (verifyOnly) {
         verify.hidden = verified;
         if (!q('.offline-check').open) resetCheck();
       }
     }
   }
+  const clean = q('#storage-clean') as HTMLButtonElement,
+    refresh = q('#storage-refresh') as HTMLButtonElement,
+    usage = q('#storage-usage');
+  async function showStorage() {
+    try {
+      const { bytes, spare, unknown, entries } = await OfflineCore.storage();
+      const size = (n: number) => n && n < 100000 ? '<0.1 MB' : (n / 1e6).toFixed(1) + ' MB';
+      usage.textContent = '사용 중인 지도 ' + size(bytes) + ' · 정리 가능 ' + size(spare) +
+        (unknown ? ' 외 크기 미상 ' + unknown + '개' : '');
+      clean.disabled = busy || !entries || !navigator.locks;
+      if (!navigator.locks) usage.textContent += ' · 이 브라우저에서는 수동 정리를 지원하지 않아요.';
+    } catch {
+      usage.textContent = '저장 목록 확인 실패 · 지도 업데이트 후 다시 확인해 주세요.';
+      clean.disabled = true;
+    }
+  }
+  refresh.onclick = showStorage;
+  q('#map-storage').ontoggle = () => {
+    if ((q('#map-storage') as HTMLDetailsElement).open) void showStorage();
+  };
+  clean.onclick = async () => {
+    if (busy || !navigator.locks || !window.confirm(
+      '이전 지도와 중단된 다운로드를 정리할까요? 현재 지도와 저장한 장소는 유지됩니다.',
+    )) return;
+    controls(true);
+    usage.textContent = '정리 중…';
+    try {
+      await navigator.locks.request(OfflineCore.prefix + 'download', { ifAvailable: true }, async (lock) => {
+        if (!lock) throw Error('다른 창에서 다운로드 중입니다.');
+        await OfflineCore.storage(true);
+      });
+      controls(false);
+      await showStorage();
+    } catch {
+      controls(false);
+      usage.textContent = '정리하지 못했어요. 다른 창의 다운로드와 저장 목록을 확인해 주세요.';
+    }
+  };
   function resetCheck() {
     help.hidden = verify.hidden = false;
     checkStatus.textContent = checkNote.textContent = '';

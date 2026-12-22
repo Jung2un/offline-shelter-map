@@ -81,6 +81,7 @@ async function run() {
       Buffer.from(
         JSON.stringify({
           version,
+          mapVersion: 'v9999999999999999',
           totalBytes: inventory.reduce((n, f) => n + f.bytes, 0),
           files: inventory,
         }),
@@ -133,7 +134,19 @@ async function run() {
     await p.click('#info');
     assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
     await download(p);
-    console.log('source cache ready');
+    await p.click('#map-storage summary');
+    await p.waitForFunction(() => document.querySelector('#storage-usage').textContent.includes('사용 중인 지도'));
+    await p.evaluate(async () => {
+      const core = (window as any).OfflineCore;
+      const cache = await caches.open(core.cacheName('v1234567890abcdef'));
+      await cache.put(new URL('orphan', location.href), new Response('old'));
+    });
+    await p.click('#storage-refresh');
+    p.once('dialog', (dialog) => dialog.accept());
+    await p.click('#storage-clean');
+    await p.waitForFunction(async () => !(await caches.keys()).some((k) => k.endsWith('data-v1234567890abcdef')));
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
+    console.log('source cache and manual cleanup ready');
     await p.click('#about .close');
     for (const [name, bytes] of release) files.set(name, bytes);
     publish('v0000000000000002');

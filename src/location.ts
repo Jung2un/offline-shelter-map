@@ -4,6 +4,7 @@ function setLocationStatus(text: string) {
 }
 let locationRequestId = 0;
 async function requestCurrentLocation() {
+  if (!emergencyActive) emergencyFix = undefined;
   const id = ++locationRequestId;
   locationBusy(true);
   setLocationStatus('위치 권한과 수신 상태를 확인하고 있습니다.');
@@ -23,6 +24,7 @@ async function requestCurrentLocation() {
   }
   try {
     const permission = await navigator.permissions?.query({ name: 'geolocation' });
+    if (id !== locationRequestId) return;
     if (permission?.state === 'denied') {
       window.locationFailed(
         '위치 권한이 차단되어 있습니다. 브라우저의 사이트 설정과 기기 위치 권한을 허용해 주세요.',
@@ -30,6 +32,7 @@ async function requestCurrentLocation() {
       return;
     }
   } catch {}
+  if (id !== locationRequestId) return;
   let done = false;
   const guard = setTimeout(() => {
     if (done || id !== locationRequestId) return;

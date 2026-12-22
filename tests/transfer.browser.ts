@@ -210,8 +210,41 @@ async function run() {
     await context.setOffline(true);
     await page.goto(newSite + '/');
     await page.waitForSelector('#startup', { state: 'hidden' });
+    assert.deepEqual((await page.locator('#map-footer button').allTextContents()).map(s => s.trim()),
+      ['대피소', '마트', '저장', '대피요령', '긴급대피']);
+    await page.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await page.locator('#map-footer button').evaluateAll(buttons =>
+      buttons.every(b => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth)));
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'permissions', {configurable: true, value: {query: async () => ({state:'denied'})}});
+    });
+    await page.click('#emergency-open');
+    await page.getByText('위치 확인 불가 · 지도 중심 기준 직선거리').waitFor();
+    assert.equal(await page.locator('#emergency-list button').count(), 3);
+    assert.equal(await page.locator('.urgent-marker').count(), 3);
+    await page.locator('#emergency-list button').nth(1).click();
+    await page.waitForSelector('.urgent-marker.chosen');
+    await page.click('#urgent-all');
+    await page.click('#emergency-close');
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.click('[data-filter=saved]');
     assert.equal(await page.locator('.place').count(), 4);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'permissions', {configurable: true, value: {query: async () => ({state:'granted'})}});
+      Object.defineProperty(navigator, 'geolocation', {configurable: true, value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 37.5665, longitude: 126.978, accuracy: 12 }
+        } as GeolocationPosition),
+      }});
+    });
+    await page.click('#emergency-open');
+    await page.getByText('내 위치 기준 직선거리 · 위치 오차 약 12m').waitFor();
+    assert.equal(await page.locator('.urgent-marker').count(), 3);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#emergency', { state: 'hidden' });
+    assert.ok(await page.locator('[data-filter=saved]').evaluate(el => el.classList.contains('active')));
+    assert.equal(await page.locator('.place').count(), 4);
+    console.log('Emergency footer, offline GPS fallback, three markers, selection and restore OK');
     await page.locator('[data-id="' + retired.id + '"]').click();
     assert.match(await page.innerText('#detail-body'), /다른 대피소/);
     assert.equal(await page.locator('#naver').count(), 0);
